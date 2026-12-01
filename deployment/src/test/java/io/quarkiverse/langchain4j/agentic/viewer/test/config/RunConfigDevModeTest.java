@@ -25,8 +25,10 @@ public class RunConfigDevModeTest extends DevUIJsonRPCTest {
     @RegisterExtension
     static final QuarkusDevModeTest config = new QuarkusDevModeTest()
             .withApplicationRoot(jar -> jar.addClasses(StoryWorkflow.class).addAsResource(new StringAsset(
-                    "quarkus.langchain4j.agentic.dev-ui.history-size=2\n"
-                            + "quarkus.langchain4j.agentic.dev-ui.max-payload-size=40\n"),
+                            """
+                                    quarkus.langchain4j.agentic.dev-ui.history-size=2
+                                    quarkus.langchain4j.agentic.dev-ui.max-payload-size=40
+                                    """),
                     "application.properties"));
 
     private static final String ROOT = StoryWorkflow.class.getName() + "#writeStory";

@@ -188,32 +188,33 @@ public class InputSchemaGenerator {
         }
 
         private static void write(Object value, StringBuilder out) {
-            if (value instanceof Map<?, ?> map) {
-                out.append('{');
-                boolean first = true;
-                for (Map.Entry<?, ?> entry : map.entrySet()) {
-                    if (!first) {
-                        out.append(',');
+            switch (value) {
+                case Map<?, ?> map -> {
+                    out.append('{');
+                    boolean first = true;
+                    for (Map.Entry<?, ?> entry : map.entrySet()) {
+                        if (!first) {
+                            out.append(',');
+                        }
+                        first = false;
+                        string(entry.getKey().toString(), out);
+                        out.append(':');
+                        write(entry.getValue(), out);
                     }
-                    first = false;
-                    string(entry.getKey().toString(), out);
-                    out.append(':');
-                    write(entry.getValue(), out);
+                    out.append('}');
                 }
-                out.append('}');
-            } else if (value instanceof List<?> list) {
-                out.append('[');
-                for (int i = 0; i < list.size(); i++) {
-                    if (i > 0) {
-                        out.append(',');
+                case List<?> list -> {
+                    out.append('[');
+                    for (int i = 0; i < list.size(); i++) {
+                        if (i > 0) {
+                            out.append(',');
+                        }
+                        write(list.get(i), out);
                     }
-                    write(list.get(i), out);
+                    out.append(']');
                 }
-                out.append(']');
-            } else if (value instanceof String string) {
-                string(string, out);
-            } else {
-                out.append(value); // numbers and booleans
+                case String string -> string(string, out);
+                case null, default -> out.append(value); // numbers and booleans
             }
         }
 

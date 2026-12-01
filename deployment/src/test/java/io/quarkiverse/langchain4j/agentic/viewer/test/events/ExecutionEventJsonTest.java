@@ -93,7 +93,7 @@ class ExecutionEventJsonTest {
     }
 
     @Test
-    void errorsCarryTheExceptionAndItsTrace() throws Exception {
+    void errorsCarryTheExceptionAndItsTrace() {
         JsonNode error = mapper.readTree(mapper.writeValueAsString(ONE_OF_EACH.get(2))).get("error");
         assertEquals(IllegalStateException.class.getName(), error.get("exceptionClass").asString());
         assertEquals("boom", error.get("message").asString());
