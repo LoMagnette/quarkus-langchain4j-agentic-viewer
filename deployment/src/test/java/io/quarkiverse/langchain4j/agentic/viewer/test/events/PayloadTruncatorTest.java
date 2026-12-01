@@ -242,7 +242,6 @@ class PayloadTruncatorTest {
     record Utf8Text(byte[] bytes) {
     }
 
-    @SuppressWarnings("resource") // the write methods return the generator Jackson passes in, which it owns
     static class Utf8Serializer extends StdSerializer<Utf8Text> {
         Utf8Serializer() {
             super(Utf8Text.class);
@@ -272,7 +271,6 @@ class PayloadTruncatorTest {
     record Triple(int a, int b, int c) {
     }
 
-    @SuppressWarnings("resource") // the write methods return the generator Jackson passes in, which it owns
     static class SizedArraySerializer extends StdSerializer<Triple> {
         SizedArraySerializer() {
             super(Triple.class);
