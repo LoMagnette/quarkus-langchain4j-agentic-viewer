@@ -10,7 +10,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import io.quarkiverse.langchain4j.agentic.viewer.test.DevUiBuildTimeData;
 import io.quarkus.devui.tests.DevUIJsonRPCTest;

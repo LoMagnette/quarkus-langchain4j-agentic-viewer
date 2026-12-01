@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -17,11 +16,11 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import com.fasterxml.jackson.databind.ser.std.StdSerializer;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.StdSerializer;
 
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.events.PayloadTruncator;
 import io.smallrye.mutiny.Multi;
@@ -199,7 +198,7 @@ class PayloadTruncatorTest {
         assertTrue(numbers.get(numbers.size() - 1).asText().matches("… \\[\\d+ more items]"), numbers::toString);
         assertTrue(numbers.toString().length() <= MAX, () -> "length " + numbers.toString().length());
 
-        JsonNode node = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("text", "w".repeat(900));
+        JsonNode node = new tools.jackson.databind.ObjectMapper().createObjectNode().put("text", "w".repeat(900));
         PayloadTruncator.Result result = truncator.truncate(node);
         assertTrue(result.truncated());
         assertTrue(result.tree().get("text").asText().endsWith("… [truncated, 900 chars]"));
@@ -229,7 +228,7 @@ class PayloadTruncatorTest {
         JsonNode tree = truncator.truncate(fields).tree();
         assertTrue(tree.get("count").asText().matches("1000+… \\[truncated, 151 chars]"), tree::toString);
         // the fields written always get a value
-        tree.fields().forEachRemaining(field -> assertTrue(field.getValue().isTextual(), tree::toString));
+        tree.properties().forEach(field -> assertTrue(field.getValue().isTextual(), tree::toString));
         assertTrue(tree.toString().length() <= MAX, () -> "length " + tree.toString().length() + ": " + tree);
 
         JsonNode inArray = truncator.truncate(List.of("a".repeat(150), BigInteger.TEN.pow(40), new byte[300])).tree();
@@ -249,7 +248,7 @@ class PayloadTruncatorTest {
         }
 
         @Override
-        public void serialize(Utf8Text value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+        public void serialize(Utf8Text value, JsonGenerator gen, SerializationContext provider) {
             gen.writeUTF8String(value.bytes(), 0, value.bytes().length);
         }
     }
@@ -278,9 +277,8 @@ class PayloadTruncatorTest {
         }
 
         @Override
-        @SuppressWarnings("deprecation")
-        public void serialize(Triple value, JsonGenerator gen, SerializerProvider provider) throws IOException {
-            gen.writeStartArray(2);
+        public void serialize(Triple value, JsonGenerator gen, SerializationContext provider) {
+            gen.writeStartArray(null, 2);
             gen.writeNumber(value.a());
             gen.writeStartArray(value, 2);
             gen.writeNumber(value.b());

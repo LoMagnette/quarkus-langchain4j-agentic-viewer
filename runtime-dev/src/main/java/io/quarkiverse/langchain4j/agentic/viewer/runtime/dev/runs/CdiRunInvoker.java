@@ -15,8 +15,11 @@ import java.util.function.Function;
 
 import org.jboss.logging.Logger;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agentic.UntypedAgent;
@@ -45,7 +48,12 @@ public class CdiRunInvoker implements RunInvoker {
     private static final Logger LOG = Logger.getLogger(CdiRunInvoker.class);
 
     private static final String AGENTIC_ANNOTATIONS = "dev.langchain4j.agentic.";
-    private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
+    /*
+     * java.time, Optional and parameter names are built into Jackson 3; a null for a primitive stays its default value, as
+     * with Jackson 2 (Jackson 3 fails on it by default)
+     */
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     private final Function<String, Optional<Object>> builderRoots;
 
@@ -176,7 +184,7 @@ public class CdiRunInvoker implements RunInvoker {
             try {
                 JavaType target = MAPPER.getTypeFactory().constructFromCanonical(input.javaType());
                 values.put(input.name(), MAPPER.convertValue(value, target));
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException | JacksonException e) { // Jackson 3 no longer wraps its own
                 throw new IllegalArgumentException("Cannot convert input '" + input.name() + "' to " + input.javaType()
                         + ": " + e.getMessage(), e);
             }
@@ -232,7 +240,7 @@ public class CdiRunInvoker implements RunInvoker {
             JavaType target = MAPPER.getTypeFactory().constructType(parameter.getParameterizedType());
             try {
                 arguments[i] = MAPPER.convertValue(value, target);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException | JacksonException e) { // Jackson 3 no longer wraps its own
                 throw new IllegalArgumentException("Cannot convert input '" + key + "' to "
                         + parameter.getParameterizedType().getTypeName() + ": " + e.getMessage(), e);
             }

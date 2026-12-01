@@ -1,6 +1,6 @@
 package io.quarkiverse.langchain4j.agentic.viewer.test;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import io.quarkus.devui.tests.DevUIBuildTimeDataTest;
 import io.quarkus.value.registry.ValueRegistry;

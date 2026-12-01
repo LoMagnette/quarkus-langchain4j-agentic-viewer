@@ -9,7 +9,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.deployment.builditem.StaticBytecodeRecorderBuildItem;
 import io.quarkus.deployment.recording.BytecodeRecorderImpl;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 
 /**
  * Topology values can be recorded at build time: a build step records them through the bytecode recorder,
@@ -18,7 +18,7 @@ import io.quarkus.test.QuarkusUnitTest;
 public class TopologyRecordingTest {
 
     @RegisterExtension
-    static final QuarkusUnitTest config = new QuarkusUnitTest()
+    static final QuarkusExtensionTest config = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(TopologyTestRecorder.class, TopologyFixtures.class))
             .addBuildChainCustomizer(builder -> builder.addBuildStep(context -> {
                 BytecodeRecorderImpl recorder = new BytecodeRecorderImpl(true, TopologyRecordingTest.class.getSimpleName(),

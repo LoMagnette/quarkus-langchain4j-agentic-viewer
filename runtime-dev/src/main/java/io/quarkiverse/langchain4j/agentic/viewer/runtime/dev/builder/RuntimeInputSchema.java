@@ -17,8 +17,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.InputTypes;
 
 /**
@@ -49,7 +49,7 @@ public final class RuntimeInputSchema {
     public static String schema(Type type) {
         try {
             return MAPPER.writeValueAsString(schemaOf(type, new HashSet<>()));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return "{}";
         }
     }

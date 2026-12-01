@@ -12,7 +12,7 @@ import io.quarkiverse.langchain4j.agentic.viewer.deployment.scan.AgenticAnnotati
 import io.quarkiverse.langchain4j.agentic.viewer.deployment.scan.UpstreamAgents;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 
 /**
  * In a real build, quarkus-langchain4j-agentic's detection and the scanner's own rules agree on the agents of the scan
@@ -27,7 +27,7 @@ public class UpstreamAgreementTest {
     private static final String SAME_AGENTS = "agentic-viewer.test.upstream-same-agents";
 
     @RegisterExtension
-    static final QuarkusUnitTest config = new QuarkusUnitTest()
+    static final QuarkusExtensionTest config = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(ScanFixtures.class)
                     .addAsResource("prompts/cashier-system.txt"))
             .addBuildChainCustomizer(builder -> builder.addBuildStep(context -> {

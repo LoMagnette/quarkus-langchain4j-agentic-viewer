@@ -31,8 +31,9 @@ mvn test -pl deployment -Pui-tests '-Dtest=AgenticSystemsPageUiTest,LargeSystemU
 # Versions: root pom properties quarkus.version, quarkus-langchain4j.version and langchain4j.version (the langchain4j
 # that quarkus-langchain4j brings: read <langchain4j.version> in its quarkus-langchain4j-parent pom when upgrading)
 
-# Against the langchain4j snapshots (nightly CI, .github/workflows/snapshots.yml): the langchain4j BOM is imported first
-# at ${langchain4j.version} (the version quarkus-langchain4j brings; keep in sync), the profile sets the snapshot
+# Against the langchain4j snapshots (nightly CI, .github/workflows/snapshots.yml; schedule paused, manual runs only,
+# TASK-102): the langchain4j BOM is imported first at ${langchain4j.version} (the version quarkus-langchain4j brings;
+# keep in sync), the profile sets the snapshot
 mvn -U clean install -Ppatterns,langchain4j-snapshots
 
 # Listener overhead per agent invocation (not part of the build)
@@ -189,8 +190,9 @@ waiting human steps and stops its threads; the registry is rebuilt by the restar
 At dev-mode startup `RunObservation` calls `RootListeners.attach`, which installs once per root agent instance (a
 `runs/DevUiListeners` group serves every Dev UI listener attached to it, each handling the runs of its own manager;
 a listener of a shut down manager leaves) on each root agent bean (builder roots: when found, T5.3):
-- `DevUiAgentListener` through the internal `InternalAgent.registerInheritedParentListener` (CDI listeners only reach AI
-  agents): turns callbacks into events, correlating them to node ids (parent invocation + topology, loop counter,
+- `DevUiAgentListener` through the internal `InternalAgent.registerInheritedParentListener` (per root, with its system
+  id; a CDI `AgentListener` reaches AI agents only up to quarkus-langchain4j 1.15, every agent it builds since 2.0.0:
+  `ListenerHookSpikeTest`): turns callbacks into events, correlating them to node ids (parent invocation + topology, loop counter,
   mapper item suffix) and observing `@ErrorHandler`s (`ErrorHandlers`, wraps the scope's handler).
 - `HumanInTheLoopSteps`: swaps each `@HumanInTheLoop` step's invoker so that, in a Dev UI run, the annotated method is
   not called: `AwaitingHumanInput` is emitted and the step waits for `provideHumanInput` (or cancel).

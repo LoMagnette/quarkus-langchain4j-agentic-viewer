@@ -19,7 +19,8 @@ import io.quarkus.arc.ClientProxy;
  * ({@link PlannerDecisions}).
  * <p>
  * Uses the internal {@link InternalAgent#registerInheritedParentListener} (T0.4 finding, Backlog doc-3): CDI
- * AgentListener beans only reach AI agents. A listener cannot be removed: the Dev UI hooks are installed once per root
+ * AgentListener beans reached AI agents only up to quarkus-langchain4j 1.15 (every agent it builds since 2.0.0), and
+ * are not tied to a system. A listener cannot be removed: the Dev UI hooks are installed once per root
  * instance ({@link DevUiListeners}), further Dev UI listeners join them (a hot reload creates new roots).
  */
 public final class RootListeners {

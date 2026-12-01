@@ -2,9 +2,13 @@ name: langchain4j snapshots
 
 # langchain4j-agentic and its patterns module are experimental and change often: build and test every night against
 # their snapshots (profile langchain4j-snapshots), to learn about a breaking change before it is released
+#
+# Nightly schedule paused (TASK-102): since langchain4j 1.24.0 no released quarkus-langchain4j can create a declarative
+# system (its AgenticRecorder does not expect the configurator call for workflow agents; fixed on its main, Quarkus 4
+# only). Restore the schedule below once the viewer is on a quarkus-langchain4j release compatible with langchain4j 1.24.
 on:
-  schedule:
-    - cron: '0 3 * * *'
+#  schedule:
+#    - cron: '0 3 * * *'
   workflow_dispatch:
 
 jobs:

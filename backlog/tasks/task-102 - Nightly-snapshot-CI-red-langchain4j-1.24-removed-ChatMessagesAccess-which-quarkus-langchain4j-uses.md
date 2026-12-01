@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-10-30 12:02'
-updated_date: '2026-11-19 13:28'
+updated_date: '2026-12-01 10:34'
 labels:
   - ci
   - upstream
@@ -47,6 +47,10 @@ Checked on the snapshot at the time: runtime and runtime-dev compile, and the te
 3. Build both regular CI configurations (default, -Ppatterns), fix any break.
 4. Build both snapshot configurations against 1.25.0-SNAPSHOT, fix any break of the viewer's hooks.
 5. Update docs/CLAUDE.md mentions of the pinned versions.
+
+6. Restore the snapshots.yml schedule once on a quarkus-langchain4j release compatible with langchain4j 1.24 (1.15.x backport, or 2.0 on Quarkus 4), then check ListenerHookSpikeTest.cdiListenerSeesOnlyAiAgents and the CLAUDE.md note on CDI listeners.
+
+7. (2026-12-01, owner: migrate) quarkus-langchain4j 2.0.0 (released 2026-11-28: Quarkus 4.0.0, langchain4j 1.24.0, has the agenticService() fix, no ChatMessagesAccess). Root pom: quarkus.version 4.0.1 (io.quarkus.platform:quarkus-bom has no 4.0.0, only 4.0.1), quarkus-langchain4j.version 2.0.0, langchain4j.version 1.24.0. Fix Quarkus 4 breaks, run both CI configurations, both snapshot configurations, update ListenerHookSpikeTest/CDI-listener notes, restore the nightly schedule, update docs attributes and CLAUDE.md.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -60,4 +64,15 @@ Seen, harmless: Arc 'programmatic lookup problem' WARN from quarkus-langchain4j-
 Targeted run green: BuilderAgentDetailsTest, BuilderCodeRefsTest, AgenticSystemsDevModeTest, DisabledDevUiDevModeTest (19 tests). Full builds still to run.
 
 - langchain4j 1.23 ParallelMapperPlanner names the per-item output keys after the mapper's agent id (translateAll_<i>), no longer after the sub-agent's output key (translation_<i>). Nothing in the viewer depends on the form: JsonRpcEventSequenceTest.parallelMapper updated. Default build: deployment green (host run), integration-tests 132 with this one failure, now passing (6/6).
+
+2026-11-20, nightly still red after the 1.15.1 upgrade, new cause (both snapshot configurations, integration-tests: 112 failures/errors, every declarative system bean fails to create). NPE 'DecisionAgentBuilder.listener(...) because builder is null' in quarkus-langchain4j 1.15.1 AgenticRecorder$QuarkusAgenticContextConsumer.configureDecisionAgent.
+Cause (read in the sources): since langchain4j 1.24.0 (released 2026-11-18, also in 1.25.0-beta35-SNAPSHOT) AgenticServices.applyConfigurator also hands the configurator every workflow, supervisor and planner agent, with a new context (AgenticServiceCreationContext: agentBuilder() and decisionAgentBuilder() null, new agenticService() non-null). 1.15.1's consumer assumes 'agentBuilder() null means decision agent'. quarkus-langchain4j fixed it in 379a1e49f 'Bump to LangChain4j 1.24.0' (main, 2026-11-16: checks agenticService() first and registers the CDI AgentListeners on it), on main only: main is Quarkus 4.0.0; the 1.15 branch (Quarkus 3.40.1.1) and 2.0.0.Beta4 are still on langchain4j 1.23.0 without the fix. So langchain4j 1.24.0 itself is not usable with any released quarkus-langchain4j.
+Viewer impact to expect once upgraded: CDI AgentListeners will also reach workflow/supervisor/planner agents (ListenerHookSpikeTest.cdiListenerSeesOnlyAiAgents and the 'CDI listeners only reach AI agents' notes will no longer hold). The viewer registers no CDI AgentListener bean, so its events are not doubled.
+
+Decision (2026-11-20, owner): pause the nightly until a compatible quarkus-langchain4j release. snapshots.yml: schedule commented out (workflow_dispatch kept, reason in the file), CLAUDE.md says so. Checked the same day: no PR or issue on quarkus-langchain4j's 1.15 branch about langchain4j 1.24 yet (its recent PRs are store backports).
+
+2026-12-01, migration to quarkus-langchain4j 2.0.0 / Quarkus 4.0.1 / langchain4j 1.24.0 (io.quarkus.platform:quarkus-bom has no 4.0.0).
+- QuarkusUnitTest is QuarkusExtensionTest in Quarkus 4 (same API): renamed in 4 deployment tests.
+- Quarkus 4 is on Jackson 3 (tools.jackson); langchain4j still brings Jackson 2, which runtime-dev used. Ported runtime-dev to Jackson 3 (the Dev UI serializes with it): PayloadTruncator (Bounded: writeName/writePropertyId, generator methods return JsonGenerator, unchecked exceptions, TokenBuffer.forGeneration, writePOJO/writeTree sent back through the mapper since the buffer has no write context), CdiRunInvoker, RunManager, RuntimeInputSchema, AgenticViewerJsonRpcService. Jackson 2 defaults kept where Jackson 3 changed them: truncator properties in declaration order (SORT_PROPERTIES_ALPHABETICALLY off) and FAIL_ON_EMPTY_BEANS on (marker, not {}); CdiRunInvoker FAIL_ON_NULL_FOR_PRIMITIVES off, and catches JacksonException (convertValue no longer wraps it in IllegalArgumentException). Tests on Jackson 3 (DevUIJsonRPCTest returns tools.jackson JsonNode): imports, fields()->properties(), fieldNames()->propertyNames(), SerializerProvider->SerializationContext, writeStartArray(int) removed.
+- Deployment tests: 204/204 green.
 <!-- SECTION:NOTES:END -->

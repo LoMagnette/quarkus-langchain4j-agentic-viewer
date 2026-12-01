@@ -23,8 +23,8 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import io.quarkus.devui.tests.DevUIJsonRPCTest;
 import io.quarkus.test.QuarkusDevModeTest;
@@ -234,7 +234,7 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
 
     private static Map<String, Object> toMap(JsonNode node) {
         Map<String, Object> map = new LinkedHashMap<>();
-        node.fields().forEachRemaining(field -> map.put(field.getKey(), field.getValue().asText()));
+        node.properties().forEach(field -> map.put(field.getKey(), field.getValue().asText()));
         return map;
     }
 

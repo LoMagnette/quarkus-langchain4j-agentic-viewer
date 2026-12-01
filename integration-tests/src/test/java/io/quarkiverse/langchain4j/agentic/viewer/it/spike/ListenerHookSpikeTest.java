@@ -31,8 +31,9 @@ import io.quarkus.test.junit.QuarkusTest;
  * T0.4 spike (TASK-9): how a listener can observe agents that quarkus-langchain4j-agentic builds from annotations.
  * Executable record of the findings; it also catches behaviour changes when upgrading langchain4j-agentic.
  * <ul>
- * <li>A CDI {@link AgentListener} bean is attached by the extension to every AI agent only: no workflow nodes,
- * no scope lifecycle, no human-in-the-loop step.</li>
+ * <li>A CDI {@link AgentListener} bean sees the whole system since quarkus-langchain4j 2.0.0 (langchain4j 1.24 hands
+ * its configurator the workflow, supervisor and planner agents too): scope lifecycle, workflow nodes, AI agents and
+ * human-in-the-loop steps, the same events as the root listener below. Up to 1.15 it reached the AI agents only.</li>
  * <li>A listener registered on the root agent instance with {@link InternalAgent#registerInheritedParentListener}
  * (and {@code inheritedBySubagents() = true}) sees the whole system: scope lifecycle, workflow nodes, AI agents,
  * tools and human-in-the-loop steps.</li>
@@ -136,14 +137,21 @@ class ListenerHookSpikeTest {
     }
 
     @Test
-    void cdiListenerSeesOnlyAiAgents() {
+    void cdiListenerSeesTheWholeNestedSequence() {
         storyCreator.create("a lighthouse");
 
+        // the events of a listener registered on the root (rootListenerSeesTheWholeNestedSequence), none twice
         assertEquals(List.of(
+                "scope created",
+                "before create",
                 "before draft", "after draft",
+                "before polish",
                 "before score", "after score", "before edit", "after edit",
                 "before score", "after score", "before edit", "after edit",
-                "before score", "after score", "before edit", "after edit"), cdiListener.events());
+                "before score", "after score", "before edit", "after edit",
+                "after polish",
+                "after create",
+                "scope destroyed"), cdiListener.events());
     }
 
     @Test
@@ -186,7 +194,8 @@ class ListenerHookSpikeTest {
         tripPlanner.plan("a city by the sea");
 
         assertTrue(listener.events().containsAll(List.of("before askTraveler", "after askTraveler")), listener.events()::toString);
-        assertTrue(cdiListener.events().stream().noneMatch(event -> event.endsWith("askTraveler")), "CDI listener misses HITL");
+        assertTrue(cdiListener.events().containsAll(List.of("before askTraveler", "after askTraveler")),
+                () -> "CDI listener sees the human step since 2.0.0: " + cdiListener.events());
     }
 
     @Test

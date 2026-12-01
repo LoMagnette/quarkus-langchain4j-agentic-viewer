@@ -11,7 +11,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 
 /**
  * builder-discovery=transform never rewrites classes outside dev mode (here: test mode), so nothing in a production
@@ -23,7 +23,7 @@ public class BuilderTransformOutsideDevModeTest {
     private static final String RESULT_PROPERTY = "agentic-viewer.test.transformed-classes";
 
     @RegisterExtension
-    static final QuarkusUnitTest config = new QuarkusUnitTest()
+    static final QuarkusExtensionTest config = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(FieldSystems.class, PipelineSystems.FixtureChatModel.class)
                     .addAsResource(new StringAsset("quarkus.langchain4j.agentic.dev-ui.builder-discovery=transform\n"),
                             "application.properties"))

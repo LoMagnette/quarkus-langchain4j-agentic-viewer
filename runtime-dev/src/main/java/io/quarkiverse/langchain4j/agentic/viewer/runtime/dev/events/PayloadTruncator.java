@@ -1,6 +1,5 @@
 package io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.events;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.math.BigDecimal;
@@ -12,14 +11,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.Base64Variant;
-import com.fasterxml.jackson.core.SerializableString;
-import com.fasterxml.jackson.core.util.JsonGeneratorDelegate;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.TextNode;
-import com.fasterxml.jackson.databind.util.TokenBuffer;
+import tools.jackson.core.Base64Variant;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.SerializableString;
+import tools.jackson.core.TreeNode;
+import tools.jackson.core.util.JsonGeneratorDelegate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.util.TokenBuffer;
 
 /**
  * Turns event payload values into bounded, plain JSON values (maps, lists, strings, numbers, booleans, null): large
@@ -38,7 +41,12 @@ public final class PayloadTruncator {
     /** Payload values bigger than this many characters of JSON are truncated, by default. */
     public static final int DEFAULT_MAX_SIZE = 2048;
 
-    private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
+    /*
+     * Jackson 2 defaults Jackson 3 changed: properties in declaration order (the first ones are kept), and an object without
+     * properties is not serializable (a marker naming its class, not an empty object)
+     */
+    private static final ObjectMapper MAPPER = JsonMapper.builder().disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+            .enable(SerializationFeature.FAIL_ON_EMPTY_BEANS).build();
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
     private static final List<String> STREAM_TYPES = List.of("dev.langchain4j.service.TokenStream",
             "io.smallrye.mutiny.Multi", "java.util.concurrent.Flow$Publisher", "java.util.stream.Stream");
@@ -72,9 +80,9 @@ public final class PayloadTruncator {
             return new Result(NODES.nullNode(), false);
         }
         if (isStream(value.getClass())) {
-            return new Result(TextNode.valueOf("<stream " + value.getClass().getName() + ">"), false);
+            return new Result(NODES.stringNode("<stream " + value.getClass().getName() + ">"), false);
         }
-        TokenBuffer buffer = new TokenBuffer(MAPPER, false);
+        TokenBuffer buffer = TokenBuffer.forGeneration();
         Bounded bounded = new Bounded(buffer, maxSize);
         try {
             MAPPER.writeValue(bounded, value);
@@ -87,8 +95,8 @@ public final class PayloadTruncator {
             if (bounded.stopped) {
                 bounded.endOpenContainers();
             }
-            return new Result(MAPPER.readTree(buffer.asParser()), bounded.truncated);
-        } catch (IOException | RuntimeException e) {
+            return new Result(MAPPER.readTree(buffer), bounded.truncated);
+        } catch (RuntimeException e) {
             return notSerializable(value);
         }
     }
@@ -117,7 +125,7 @@ public final class PayloadTruncator {
     }
 
     private static Result notSerializable(Object value) {
-        return new Result(TextNode.valueOf("<" + value.getClass().getName() + ", not serializable to JSON>"), false);
+        return new Result(NODES.stringNode("<" + value.getClass().getName() + ", not serializable to JSON>"), false);
     }
 
     private static boolean isStream(Class<?> type) {
@@ -237,7 +245,7 @@ public final class PayloadTruncator {
          * array); otherwise {@code asText} is written instead as a string, cut (in an array: skipped and counted when
          * not even a cut one fits), so a field name always gets a value.
          */
-        private void scalar(int size, Write write, String asText) throws IOException {
+        private void scalar(int size, Write write, String asText) {
             if (skipped(false)) {
                 return;
             }
@@ -254,15 +262,15 @@ public final class PayloadTruncator {
             }
         }
 
-        private void scalar(String text, Write write) throws IOException {
+        private void scalar(String text, Write write) {
             scalar(text.length(), write, text);
         }
 
         private interface Write {
-            void run() throws IOException;
+            void run();
         }
 
-        private void start(boolean array, Write write) throws IOException {
+        private void start(boolean array, Write write) {
             if (open.size() + skipping >= MAX_DEPTH) {
                 throw new IllegalStateException("nested deeper than " + MAX_DEPTH + " levels");
             }
@@ -272,7 +280,7 @@ public final class PayloadTruncator {
             }
         }
 
-        private void end() throws IOException {
+        private void end() {
             if (skipping > 0) {
                 skipping--;
                 skip();
@@ -286,7 +294,7 @@ public final class PayloadTruncator {
          * Ends a container, with the marker of the entries left out when {@code count} is given ("" for unknown): it
          * takes the room kept for it.
          */
-        private void close(Open container, String count) throws IOException {
+        private void close(Open container, String count) {
             int comma = container.entries > 0 ? 1 : 0;
             if (container.array) {
                 if (count != null) {
@@ -299,7 +307,7 @@ public final class PayloadTruncator {
                 if (count != null) {
                     String marker = "[" + count + "more fields]";
                     used += comma + 4 + marker.length() + 2;
-                    delegate.writeFieldName("…");
+                    delegate.writeName("…");
                     delegate.writeString(marker);
                 }
                 delegate.writeEndObject();
@@ -307,7 +315,7 @@ public final class PayloadTruncator {
         }
 
         /** After a stop: the open containers end with a marker telling that more was left out. */
-        void endOpenContainers() throws IOException {
+        void endOpenContainers() {
             truncated = true;
             while (!open.isEmpty()) {
                 close(open.pop(), "");
@@ -315,10 +323,10 @@ public final class PayloadTruncator {
         }
 
         @Override
-        public void writeFieldName(String name) throws IOException {
+        public JsonGenerator writeName(String name) {
             if (skipping > 0) {
                 skip();
-                return;
+                return this;
             }
             Open parent = open.peek();
             int comma = parent.entries > 0 ? 1 : 0;
@@ -328,20 +336,22 @@ public final class PayloadTruncator {
                 truncated = true;
                 skipValue = true;
                 skip();
-                return;
+                return this;
             }
             used += comma + size;
             parent.entries++;
-            delegate.writeFieldName(name);
+            delegate.writeName(name);
+            return this;
         }
 
         @Override
-        public void writeString(String text) throws IOException {
+        public JsonGenerator writeString(String text) {
             if (text == null) {
                 writeNull();
             } else {
                 writeText(text, text.length());
             }
+            return this;
         }
 
         /**
@@ -350,12 +360,12 @@ public final class PayloadTruncator {
          * @param text the string, or its start when longer than the budget
          * @param length the length of the whole string
          */
-        private void writeText(String text, int length) throws IOException {
+        private void writeText(String text, int length) {
             writeText(text, length, length + " chars");
         }
 
         /** @param size the size told by the marker of a cut string */
-        private void writeText(String text, int length, String size) throws IOException {
+        private void writeText(String text, int length, String size) {
             if (skipped(false)) {
                 return;
             }
@@ -377,7 +387,7 @@ public final class PayloadTruncator {
         }
 
         /** A marker string standing for a value left out. */
-        private void writeMarker(String marker) throws IOException {
+        private void writeMarker(String marker) {
             truncated = true;
             writeText(marker, marker.length());
         }
@@ -385,125 +395,138 @@ public final class PayloadTruncator {
         // every other write goes through the ones above
 
         @Override
-        public void writeStartArray() throws IOException {
+        public JsonGenerator writeStartArray() {
             start(true, () -> delegate.writeStartArray());
+            return this;
         }
 
         @Override
-        @Deprecated
-        public void writeStartArray(int size) throws IOException {
-            start(true, () -> delegate.writeStartArray());
-        }
-
-        @Override
-        public void writeStartArray(Object forValue) throws IOException {
+        public JsonGenerator writeStartArray(Object forValue) {
             start(true, () -> delegate.writeStartArray(forValue));
+            return this;
         }
 
         @Override
-        public void writeStartArray(Object forValue, int size) throws IOException {
+        public JsonGenerator writeStartArray(Object forValue, int size) {
             start(true, () -> delegate.writeStartArray(forValue, size));
+            return this;
         }
 
         @Override
-        public void writeEndArray() throws IOException {
+        public JsonGenerator writeEndArray() {
             end();
+            return this;
         }
 
         @Override
-        public void writeStartObject() throws IOException {
+        public JsonGenerator writeStartObject() {
             start(false, () -> delegate.writeStartObject());
+            return this;
         }
 
         @Override
-        public void writeStartObject(Object forValue) throws IOException {
+        public JsonGenerator writeStartObject(Object forValue) {
             start(false, () -> delegate.writeStartObject(forValue));
+            return this;
         }
 
         @Override
-        public void writeStartObject(Object forValue, int size) throws IOException {
+        public JsonGenerator writeStartObject(Object forValue, int size) {
             start(false, () -> delegate.writeStartObject(forValue, size));
+            return this;
         }
 
         @Override
-        public void writeEndObject() throws IOException {
+        public JsonGenerator writeEndObject() {
             end();
+            return this;
         }
 
         @Override
-        public void writeFieldName(SerializableString name) throws IOException {
-            writeFieldName(name.getValue());
+        public JsonGenerator writeName(SerializableString name) {
+            writeName(name.getValue());
+            return this;
         }
 
         @Override
-        public void writeFieldId(long id) throws IOException {
-            writeFieldName(Long.toString(id));
+        public JsonGenerator writePropertyId(long id) {
+            writeName(Long.toString(id));
+            return this;
         }
 
         @Override
-        public void writeArray(int[] array, int offset, int length) throws IOException {
+        public JsonGenerator writeArray(int[] array, int offset, int length) {
             writeStartArray(array, length);
             for (int i = offset; i < offset + length; i++) {
                 writeNumber(array[i]);
             }
             writeEndArray();
+            return this;
         }
 
         @Override
-        public void writeArray(long[] array, int offset, int length) throws IOException {
+        public JsonGenerator writeArray(long[] array, int offset, int length) {
             writeStartArray(array, length);
             for (int i = offset; i < offset + length; i++) {
                 writeNumber(array[i]);
             }
             writeEndArray();
+            return this;
         }
 
         @Override
-        public void writeArray(double[] array, int offset, int length) throws IOException {
+        public JsonGenerator writeArray(double[] array, int offset, int length) {
             writeStartArray(array, length);
             for (int i = offset; i < offset + length; i++) {
                 writeNumber(array[i]);
             }
             writeEndArray();
+            return this;
         }
 
         @Override
-        public void writeArray(String[] array, int offset, int length) throws IOException {
+        public JsonGenerator writeArray(String[] array, int offset, int length) {
             writeStartArray(array, length);
             for (int i = offset; i < offset + length; i++) {
                 writeString(array[i]);
             }
             writeEndArray();
+            return this;
         }
 
         @Override
-        public void writeString(char[] text, int offset, int length) throws IOException {
+        public JsonGenerator writeString(char[] text, int offset, int length) {
             // a long text is only copied up to what can be kept
             writeText(new String(text, offset, Math.min(length, budget)), length);
+            return this;
         }
 
         @Override
-        public void writeString(SerializableString text) throws IOException {
+        public JsonGenerator writeString(SerializableString text) {
             writeString(text.getValue());
+            return this;
         }
 
         @Override
-        public void writeString(Reader reader, int length) throws IOException {
+        public JsonGenerator writeString(Reader reader, int length) {
             writeString("<text stream>");
+            return this;
         }
 
         @Override
-        public void writeRawUTF8String(byte[] text, int offset, int length) throws IOException {
+        public JsonGenerator writeRawUTF8String(byte[] text, int offset, int length) {
             writeUtf8(text, offset, length);
+            return this;
         }
 
         @Override
-        public void writeUTF8String(byte[] text, int offset, int length) throws IOException {
+        public JsonGenerator writeUTF8String(byte[] text, int offset, int length) {
             writeUtf8(text, offset, length);
+            return this;
         }
 
         /** Decodes only what can be kept (4 bytes at most per char); the marker tells the length in UTF-16 chars. */
-        private void writeUtf8(byte[] text, int offset, int length) throws IOException {
+        private void writeUtf8(byte[] text, int offset, int length) {
             if (skipped(false)) {
                 return;
             }
@@ -523,49 +546,56 @@ public final class PayloadTruncator {
         }
 
         @Override
-        public void writeRawValue(String text) throws IOException {
+        public JsonGenerator writeRawValue(String text) {
             writeString(text); // raw JSON is kept as text: it cannot be cut as JSON
+            return this;
         }
 
         @Override
-        public void writeRawValue(String text, int offset, int length) throws IOException {
+        public JsonGenerator writeRawValue(String text, int offset, int length) {
             writeText(text.substring(offset, offset + Math.min(length, budget)), length);
+            return this;
         }
 
         @Override
-        public void writeRawValue(char[] text, int offset, int length) throws IOException {
+        public JsonGenerator writeRawValue(char[] text, int offset, int length) {
             writeString(text, offset, length);
+            return this;
         }
 
         @Override
-        public void writeBinary(Base64Variant variant, byte[] data, int offset, int length) throws IOException {
+        public JsonGenerator writeBinary(Base64Variant variant, byte[] data, int offset, int length) {
             scalar((length + 2) / 3 * 4 + 2, () -> delegate.writeBinary(variant, data, offset, length),
                     "<" + length + " bytes>");
+            return this;
         }
 
         @Override
-        public int writeBinary(Base64Variant variant, InputStream data, int length) throws IOException {
+        public int writeBinary(Base64Variant variant, InputStream data, int length) {
             writeString("<binary stream>");
             return 0;
         }
 
         @Override
-        public void writeNumber(short v) throws IOException {
+        public JsonGenerator writeNumber(short v) {
             scalar(Short.toString(v), () -> delegate.writeNumber(v));
+            return this;
         }
 
         @Override
-        public void writeNumber(int v) throws IOException {
+        public JsonGenerator writeNumber(int v) {
             scalar(Integer.toString(v), () -> delegate.writeNumber(v));
+            return this;
         }
 
         @Override
-        public void writeNumber(long v) throws IOException {
+        public JsonGenerator writeNumber(long v) {
             scalar(Long.toString(v), () -> delegate.writeNumber(v));
+            return this;
         }
 
         @Override
-        public void writeNumber(BigInteger v) throws IOException {
+        public JsonGenerator writeNumber(BigInteger v) {
             if (v == null) {
                 writeNull();
             } else if (digits(v.bitLength()) > budget) { // never turned into its whole decimal text
@@ -573,20 +603,23 @@ public final class PayloadTruncator {
             } else {
                 scalar(v.toString(), () -> delegate.writeNumber(v));
             }
+            return this;
         }
 
         @Override
-        public void writeNumber(double v) throws IOException {
+        public JsonGenerator writeNumber(double v) {
             scalar(Double.toString(v), () -> delegate.writeNumber(v));
+            return this;
         }
 
         @Override
-        public void writeNumber(float v) throws IOException {
+        public JsonGenerator writeNumber(float v) {
             scalar(Float.toString(v), () -> delegate.writeNumber(v));
+            return this;
         }
 
         @Override
-        public void writeNumber(BigDecimal v) throws IOException {
+        public JsonGenerator writeNumber(BigDecimal v) {
             // its text is its digits and a short exponent (plain digits for a small scale)
             int digits = v == null ? 0 : digits(v.unscaledValue().bitLength()) + Math.min(Math.abs(v.scale()), 12) + 2;
             if (v == null) {
@@ -596,39 +629,61 @@ public final class PayloadTruncator {
             } else {
                 scalar(v.toString(), () -> delegate.writeNumber(v));
             }
+            return this;
         }
 
         @Override
-        public void writeNumber(String encoded) throws IOException {
+        public JsonGenerator writeNumber(String encoded) {
             if (encoded == null) {
                 writeNull();
             } else {
                 scalar(encoded, () -> delegate.writeNumber(encoded));
             }
+            return this;
         }
 
         @Override
-        public void writeNumber(char[] encoded, int offset, int length) throws IOException {
+        public JsonGenerator writeNumber(char[] encoded, int offset, int length) {
             if (length > budget) {
                 writeText(new String(encoded, offset, budget), length);
             } else {
                 writeNumber(new String(encoded, offset, length));
             }
+            return this;
         }
 
         @Override
-        public void writeBoolean(boolean v) throws IOException {
+        public JsonGenerator writeBoolean(boolean v) {
             scalar(v ? "true" : "false", () -> delegate.writeBoolean(v));
+            return this;
         }
 
         @Override
-        public void writeNull() throws IOException {
+        public JsonGenerator writeNull() {
             scalar("null", () -> delegate.writeNull());
+            return this;
+        }
+
+        /*
+         * A value or tree written by a serializer: Jackson 3 hands it to the write context of the token buffer, which has
+         * none; it is serialized here instead, through this generator (as Jackson 2 did through the codec).
+         */
+        @Override
+        public JsonGenerator writePOJO(Object pojo) {
+            MAPPER.writeValue(this, pojo);
+            return this;
         }
 
         @Override
-        public void writeEmbeddedObject(Object object) throws IOException {
+        public JsonGenerator writeTree(TreeNode tree) {
+            MAPPER.writeValue(this, tree);
+            return this;
+        }
+
+        @Override
+        public JsonGenerator writeEmbeddedObject(Object object) {
             writeString("<" + (object == null ? "null" : object.getClass().getName()) + ">");
+            return this;
         }
     }
 

@@ -17,7 +17,7 @@ import io.quarkus.builder.ConsumeFlags;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.devui.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 
 /**
  * Outside dev mode the extension registers neither its Dev UI card nor its JSON-RPC service, and does not even scan
@@ -32,7 +32,7 @@ public class AgenticViewerOutsideDevModeTest {
     private static final ConsumeFlags OPTIONAL = ConsumeFlags.of(ConsumeFlag.OPTIONAL);
 
     @RegisterExtension
-    static final QuarkusUnitTest config = new QuarkusUnitTest()
+    static final QuarkusExtensionTest config = new QuarkusExtensionTest()
             .withApplicationRoot(jar -> jar.addClasses(StoryWorkflow.class))
             .addBuildChainCustomizer(builder -> builder.addBuildStep(context -> {
                 List<String> devUiItems = new ArrayList<>();
