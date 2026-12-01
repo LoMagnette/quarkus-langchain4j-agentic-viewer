@@ -73,17 +73,17 @@ class ExecutionEventJsonTest {
     }
 
     @Test
-    void everyEventSerializesWithRunIdTimestampAndType() throws Exception {
+    void everyEventSerializesWithRunIdTimestampAndType(){
         for (ExecutionEvent event : ONE_OF_EACH) {
             JsonNode json = mapper.readTree(mapper.writeValueAsString(event));
-            assertEquals(RUN, json.get("runId").asText(), json::toString);
+            assertEquals(RUN, json.get("runId").asString(), json::toString);
             assertEquals(T, json.get("timestamp").asLong(), json::toString);
-            assertEquals(event.getClass().getSimpleName(), json.get("type").asText(), json::toString);
+            assertEquals(event.getClass().getSimpleName(), json.get("type").asString(), json::toString);
         }
     }
 
     @Test
-    void agentEventsFollowAgentMonitorSemantics() throws Exception {
+    void agentEventsFollowAgentMonitorSemantics(){
         JsonNode started = mapper.readTree(mapper.writeValueAsString(ONE_OF_EACH.get(5)));
         assertEquals("{\"runId\":\"run-1\",\"timestamp\":1760000000000,\"nodeId\":\"" + NODE + "\",\"invocationId\":\"inv-2\","
                 + "\"parentInvocationId\":\"inv-1\",\"agentName\":\"write\",\"iteration\":0,\"itemIndex\":null,\"inputs\":{\"topic\":\"dragons\"},"
@@ -95,8 +95,8 @@ class ExecutionEventJsonTest {
     @Test
     void errorsCarryTheExceptionAndItsTrace() throws Exception {
         JsonNode error = mapper.readTree(mapper.writeValueAsString(ONE_OF_EACH.get(2))).get("error");
-        assertEquals(IllegalStateException.class.getName(), error.get("exceptionClass").asText());
-        assertEquals("boom", error.get("message").asText());
-        assertTrue(error.get("stackTrace").asText().contains("ExecutionEventJsonTest"));
+        assertEquals(IllegalStateException.class.getName(), error.get("exceptionClass").asString());
+        assertEquals("boom", error.get("message").asString());
+        assertTrue(error.get("stackTrace").asString().contains("ExecutionEventJsonTest"));
     }
 }

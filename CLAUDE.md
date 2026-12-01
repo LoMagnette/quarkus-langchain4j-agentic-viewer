@@ -29,11 +29,12 @@ mvn clean install -Ppatterns
 mvn test -pl deployment -Pui-tests '-Dtest=AgenticSystemsPageUiTest,LargeSystemUiTest'
 
 # Versions: root pom properties quarkus.version, quarkus-langchain4j.version and langchain4j.version (the langchain4j
-# that quarkus-langchain4j brings: read <langchain4j.version> in its quarkus-langchain4j-parent pom when upgrading)
+# that quarkus-langchain4j brings: read <langchain4j.version> in its quarkus-langchain4j-parent pom when upgrading;
+# quarkus.version is the io.quarkus.platform BOM, which skipped 4.0.0: 4.0.1 under quarkus-langchain4j 2.0.0).
+# Quarkus 4 is on Jackson 3 (tools.jackson), runtime-dev too; langchain4j still brings Jackson 2: never use it
 
-# Against the langchain4j snapshots (nightly CI, .github/workflows/snapshots.yml; schedule paused, manual runs only,
-# TASK-102): the langchain4j BOM is imported first at ${langchain4j.version} (the version quarkus-langchain4j brings;
-# keep in sync), the profile sets the snapshot
+# Against the langchain4j snapshots (nightly CI, .github/workflows/snapshots.yml): the langchain4j BOM is imported first
+# at ${langchain4j.version} (the version quarkus-langchain4j brings; keep in sync), the profile sets the snapshot
 mvn -U clean install -Ppatterns,langchain4j-snapshots
 
 # Listener overhead per agent invocation (not part of the build)

@@ -48,11 +48,11 @@ public class TopologyContributorDevModeTest extends DevUIJsonRPCTest {
         assertEquals(List.of(ROOT), List.copyOf(fieldNames(contributions)), "only the described planner node");
         JsonNode contribution = contributions.path(ROOT);
         assertEquals(1, contribution.path("nodes").size());
-        assertEquals(ROOT + "::done", contribution.path("nodes").get(0).path("id").asText());
-        assertEquals("approved", contribution.path("nodes").get(0).path("label").asText());
+        assertEquals(ROOT + "::done", contribution.path("nodes").get(0).path("id").asString());
+        assertEquals("approved", contribution.path("nodes").get(0).path("label").asString());
         List<String> edges = new ArrayList<>();
-        contribution.path("edges").forEach(edge -> edges.add(edge.path("source").asText().replace(ROOT, "") + " -> "
-                + edge.path("target").asText().replace(ROOT, "") + " " + (edge.path("label").isTextual() ? edge.path("label").asText() : "-")));
+        contribution.path("edges").forEach(edge -> edges.add(edge.path("source").asString().replace(ROOT, "") + " -> "
+                + edge.path("target").asString().replace(ROOT, "") + " " + (edge.path("label").isString() ? edge.path("label").asString() : "-")));
         assertEquals(List.of("/Writer -> /Reviewer text", "/Reviewer -> /Writer rejected", "/Reviewer -> ::done -"),
                 edges, "references resolved, the edge to an unknown end dropped, the failing contributor ignored");
     }
@@ -64,9 +64,7 @@ public class TopologyContributorDevModeTest extends DevUIJsonRPCTest {
     }
 
     private static List<String> fieldNames(JsonNode node) {
-        List<String> names = new ArrayList<>();
-        node.propertyNames().forEach(names::add);
-        return names;
+        return new ArrayList<>(node.propertyNames());
     }
 
     /** One JSON-RPC call over a raw websocket: DevUIJsonRPCTest cannot read error answers. */

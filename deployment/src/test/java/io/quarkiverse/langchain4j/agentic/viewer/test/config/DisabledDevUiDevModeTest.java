@@ -36,7 +36,7 @@ public class DisabledDevUiDevModeTest extends DevUIBuildTimeDataTest {
     void noCard() throws Exception {
         JsonNode extensions = getBuildTimeData("extensions");
         List<String> titles = new ArrayList<>();
-        extensions.findValues("title").forEach(title -> titles.add(title.asText()));
+        extensions.findValues("title").forEach(title -> titles.add(title.asString()));
         assertTrue(titles.stream().noneMatch(title -> title.equals("Agentic Systems")), titles::toString);
     }
 

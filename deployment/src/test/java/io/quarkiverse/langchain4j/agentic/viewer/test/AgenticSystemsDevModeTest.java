@@ -54,18 +54,18 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
     void aSeriesRunsTheSystemNTimes() throws Exception {
         int history = executeJsonRPCMethod("listRuns", Map.of("systemId", ROOT)).size();
         String seriesId = executeJsonRPCMethod("startSeries", Map.of("systemId", ROOT, "inputs", Map.of("topic", "a mill"),
-                "count", 2)).asText();
+                "count", 2)).asString();
         JsonNode series = null;
         for (int i = 0; i < 100; i++) {
             series = executeJsonRPCMethod("getSeries", Map.of("seriesId", seriesId));
-            if (!"RUNNING".equals(series.path("status").asText())) {
+            if (!"RUNNING".equals(series.path("status").asString())) {
                 break;
             }
             Thread.sleep(100);
         }
-        assertEquals("SUCCEEDED", series.path("status").asText(), series::toString);
+        assertEquals("SUCCEEDED", series.path("status").asString(), series::toString);
         assertEquals(2, series.path("runs").size());
-        assertEquals(seriesId, executeJsonRPCMethod("listSeries", Map.of("systemId", ROOT)).get(0).path("seriesId").asText());
+        assertEquals(seriesId, executeJsonRPCMethod("listSeries", Map.of("systemId", ROOT)).get(0).path("seriesId").asString());
         assertEquals(history, executeJsonRPCMethod("listRuns", Map.of("systemId", ROOT)).size());
         assertFalse(executeJsonRPCMethod("cancelSeries", Map.of("seriesId", seriesId)).asBoolean(), "already ended");
     }
@@ -87,9 +87,9 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
     @Test
     void nodeSourcesInTheApplicationSources() throws Exception {
         JsonNode code = executeJsonRPCMethod("getNodeSources", Map.of("systemId", ROOT, "nodeId", ROOT + "/Writer"));
-        assertEquals("AGENT", code.get(0).get("role").asText(), code::toString);
-        assertEquals(StoryWorkflow.Writer.class.getName(), code.get(0).get("className").asText());
-        assertTrue(code.get(0).get("fileName").asText().endsWith("StoryWorkflow.java"), code::toString);
+        assertEquals("AGENT", code.get(0).get("role").asString(), code::toString);
+        assertEquals(StoryWorkflow.Writer.class.getName(), code.get(0).get("className").asString());
+        assertTrue(code.get(0).get("fileName").asString().endsWith("StoryWorkflow.java"), code::toString);
         assertEquals(23, code.get(0).get("lineNumber").asInt(), "the line declaring write(...) in StoryWorkflow.java");
     }
 
@@ -130,25 +130,25 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
 
         assertEquals(1, systems.size(), systems::toString);
         JsonNode summary = systems.get(0);
-        assertEquals(ROOT, summary.get("id").asText());
-        assertEquals("StoryWorkflow", summary.get("name").asText());
-        assertEquals("DECLARATIVE", summary.get("origin").asText());
-        assertEquals("SEQUENCE", summary.get("rootKind").asText());
+        assertEquals(ROOT, summary.get("id").asString());
+        assertEquals("StoryWorkflow", summary.get("name").asString());
+        assertEquals("DECLARATIVE", summary.get("origin").asString());
+        assertEquals("SEQUENCE", summary.get("rootKind").asString());
         assertEquals("[\"SEQUENCE\"]", summary.get("patternKinds").toString());
         assertEquals("[]", summary.get("plannerPatterns").toString());
         assertEquals(1, summary.get("inputCount").asInt());
-        assertEquals(StoryWorkflow.class.getName(), summary.get("sourceRef").get("className").asText());
+        assertEquals(StoryWorkflow.class.getName(), summary.get("sourceRef").get("className").asString());
     }
 
     @Test
     void getTopology() throws Exception {
         JsonNode system = executeJsonRPCMethod("getTopology", Map.of("systemId", ROOT));
 
-        assertEquals(ROOT, system.get("rootNodeId").asText());
+        assertEquals(ROOT, system.get("rootNodeId").asString());
         List<String> childIds = new ArrayList<>();
-        system.get("root").get("children").forEach(child -> childIds.add(child.get("id").asText()));
+        system.get("root").get("children").forEach(child -> childIds.add(child.get("id").asString()));
         assertEquals(List.of(ROOT + "/Writer", ROOT + "/Editor"), childIds);
-        assertEquals("draft", system.get("root").get("children").get(0).get("outputKey").asText());
+        assertEquals("draft", system.get("root").get("children").get(0).get("outputKey").asString());
     }
 
     @Test
@@ -163,7 +163,7 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
     void startRunReturnsARunId() throws Exception {
         JsonNode runId = executeJsonRPCMethod("startRun", Map.of("systemId", ROOT, "inputs", Map.of("topic", "dragons")));
 
-        assertEquals(36, runId.asText().length(), runId::toString);
+        assertEquals(36, runId.asString().length(), runId::toString);
     }
 
     /**
@@ -174,39 +174,39 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
     @Test
     void streamRunReplaysTheRun() throws Exception {
         String runId = executeJsonRPCMethod("startRun", Map.of("systemId", ROOT, "inputs", Map.of("topic", "dragons")))
-                .asText();
+                .asString();
 
         List<JsonNode> events = rawJsonRpcStream("quarkus-langchain4j-agentic-viewer_streamRun",
                 "{\"runId\":\"" + runId + "\"}",
-                event -> List.of("RunFinished", "RunFailed").contains(event.path("type").asText()));
+                event -> List.of("RunFinished", "RunFailed").contains(event.path("type").asString()));
 
-        assertEquals(List.of("RunStarted", "RunFailed"), events.stream().map(e -> e.path("type").asText()).toList());
-        assertTrue(events.stream().allMatch(e -> runId.equals(e.path("runId").asText())));
+        assertEquals(List.of("RunStarted", "RunFailed"), events.stream().map(e -> e.path("type").asString()).toList());
+        assertTrue(events.stream().allMatch(e -> runId.equals(e.path("runId").asString())));
         assertEquals(Map.of("topic", "dragons").toString(), toMap(events.getFirst().path("inputs")).toString());
     }
 
     @Test
     void runHistory() throws Exception {
         String runId = executeJsonRPCMethod("startRun", Map.of("systemId", ROOT, "inputs", Map.of("topic", "history")))
-                .asText();
+                .asString();
         // the fixture run fails at once (no model provider in the fixture app): wait for its end in the history
         JsonNode summary = null;
-        for (int i = 0; i < 50 && (summary == null || "RUNNING".equals(summary.path("status").asText())); i++) {
+        for (int i = 0; i < 50 && (summary == null || "RUNNING".equals(summary.path("status").asString())); i++) {
             Thread.sleep(100);
             for (JsonNode run : executeJsonRPCMethod("listRuns", Map.of("systemId", ROOT))) {
-                if (runId.equals(run.path("runId").asText())) {
+                if (runId.equals(run.path("runId").asString())) {
                     summary = run;
                 }
             }
         }
         assertNotNull(summary, "run " + runId + " not found in the history");
-        assertEquals("FAILED", summary.path("status").asText(), String.valueOf(summary));
-        assertEquals("history", summary.path("inputs").path("topic").asText());
+        assertEquals("FAILED", summary.path("status").asString(), String.valueOf(summary));
+        assertEquals("history", summary.path("inputs").path("topic").asString());
 
         JsonNode trace = executeJsonRPCMethod("getRun", Map.of("runId", runId));
-        assertEquals(runId, trace.path("summary").path("runId").asText());
+        assertEquals(runId, trace.path("summary").path("runId").asString());
         List<String> types = new ArrayList<>();
-        trace.path("events").forEach(event -> types.add(event.path("type").asText()));
+        trace.path("events").forEach(event -> types.add(event.path("type").asString()));
         assertEquals(List.of("RunStarted", "RunFailed"), types);
 
         assertFalse(executeJsonRPCMethod("cancelRun", Map.of("runId", runId)).asBoolean(), "already ended");
@@ -234,7 +234,7 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
 
     private static Map<String, Object> toMap(JsonNode node) {
         Map<String, Object> map = new LinkedHashMap<>();
-        node.properties().forEach(field -> map.put(field.getKey(), field.getValue().asText()));
+        node.properties().forEach(field -> map.put(field.getKey(), field.getValue().asString()));
         return map;
     }
 
@@ -260,7 +260,7 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
                                 JsonNode message = mapper.readTree(text.toString());
                                 JsonNode result = message.path("result");
                                 if (message.path("id").asInt() == id
-                                        && "SubscriptionMessage".equals(result.path("messageType").asText())) {
+                                        && "SubscriptionMessage".equals(result.path("messageType").asString())) {
                                     items.add(result.path("object"));
                                     if (last.test(result.path("object"))) {
                                         done.complete(null);
@@ -337,8 +337,8 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
 
         List<String> labels = new ArrayList<>();
         extensions.findParents("title").forEach(page -> {
-            if ("Agentic Systems".equals(page.path("title").asText()) && page.has("staticLabel")) {
-                labels.add(page.path("staticLabel").asText().trim()); // stored with a leading space
+            if ("Agentic Systems".equals(page.path("title").asString()) && page.has("staticLabel")) {
+                labels.add(page.path("staticLabel").asString().trim()); // stored with a leading space
             }
         });
         assertEquals(List.of("1"), labels, extensions::toString);

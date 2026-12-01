@@ -204,10 +204,8 @@ public class CdiRunInvoker implements RunInvoker {
         return Arrays.stream(type.getMethods())
                 .filter(method -> method.getName().equals(methodName) && !Modifier.isStatic(method.getModifiers()))
                 .filter(method -> parameterTypes == null || Arrays.stream(method.getParameterTypes())
-                        .map(Class::getName).toList().equals(parameterTypes))
-                .sorted(Comparator.comparing((Method method) -> Arrays.stream(method.getAnnotations())
+                        .map(Class::getName).toList().equals(parameterTypes)).min(Comparator.comparing((Method method) -> Arrays.stream(method.getAnnotations())
                         .noneMatch(a -> a.annotationType().getName().startsWith(AGENTIC_ANNOTATIONS))))
-                .findFirst()
                 .orElseThrow(() -> new IllegalStateException("No method " + name + " on " + type.getName()));
     }
 

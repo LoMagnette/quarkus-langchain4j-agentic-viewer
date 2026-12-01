@@ -50,16 +50,16 @@ public class HotReloadDevModeTest extends DevUIJsonRPCTest {
 
     private String stepDescription() throws Exception {
         JsonNode topology = executeJsonRPCMethod("getTopology", Map.of("systemId", ROOT));
-        return topology.path("root").path("children").get(0).path("description").asText();
+        return topology.path("root").path("children").get(0).path("description").asString();
     }
 
     /** Starts a run, which stays open on its human step. */
     private String openRun() throws Exception {
-        String runId = executeJsonRPCMethod("startRun", Map.of("systemId", ROOT, "inputs", Map.of("topic", "t"))).asText();
+        String runId = executeJsonRPCMethod("startRun", Map.of("systemId", ROOT, "inputs", Map.of("topic", "t"))).asString();
         for (int i = 0; i < 50; i++) {
             JsonNode trace = executeJsonRPCMethod("getRun", Map.of("runId", runId));
             for (JsonNode event : trace.path("events")) {
-                if ("AwaitingHumanInput".equals(event.path("type").asText())) {
+                if ("AwaitingHumanInput".equals(event.path("type").asString())) {
                     return runId;
                 }
             }

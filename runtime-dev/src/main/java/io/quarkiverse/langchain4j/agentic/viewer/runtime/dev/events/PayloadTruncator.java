@@ -654,7 +654,7 @@ public final class PayloadTruncator {
 
         @Override
         public JsonGenerator writeBoolean(boolean v) {
-            scalar(v ? "true" : "false", () -> delegate.writeBoolean(v));
+            scalar(Boolean.toString(v), () -> delegate.writeBoolean(v));
             return this;
         }
 
@@ -703,7 +703,7 @@ public final class PayloadTruncator {
     /** The start of a text, with a marker telling its size, within the budget ({@code text} may be its start only). */
     private static String cut(String text, String size, int budget) {
         String marker = "… [truncated, " + size + "]";
-        int keep = Math.min(Math.max(0, budget - marker.length() - 2), text.length());
+        int keep = Math.clamp(budget - marker.length() - 2, 0, text.length());
         if (keep > 0 && Character.isHighSurrogate(text.charAt(keep - 1))) {
             keep--; // never half of a character (an emoji is two UTF-16 chars)
         }

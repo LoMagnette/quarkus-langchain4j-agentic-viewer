@@ -76,11 +76,11 @@ class PayloadTruncatorTest {
         PayloadTruncator.Result result = truncator.truncate(person);
         assertTrue(result.truncated());
         JsonNode tree = result.tree();
-        assertEquals("Ada", tree.get("name").asText());
+        assertEquals("Ada", tree.get("name").asString());
         // the long note is cut within the budget left after the name; the extra field no longer fits
-        assertEquals("y".repeat(68) + "… [truncated, 3000 chars]", tree.get("notes").get(0).asText(), tree::toString);
+        assertEquals("y".repeat(68) + "… [truncated, 3000 chars]", tree.get("notes").get(0).asString(), tree::toString);
         assertEquals(1, tree.get("notes").size());
-        assertEquals("[1 more fields]", tree.get("…").asText());
+        assertEquals("[1 more fields]", tree.get("…").asString());
         assertEquals(3, tree.size());
         assertTrue(tree.toString().length() <= MAX, () -> "length " + tree.toString().length());
     }
@@ -100,9 +100,9 @@ class PayloadTruncatorTest {
 
     @Test
     void streamsAndUnserializableValuesBecomeMarkers() {
-        assertTrue(truncator.truncate(Multi.createFrom().items(1, 2)).tree().asText().startsWith("<stream "),
+        assertTrue(truncator.truncate(Multi.createFrom().items(1, 2)).tree().asString().startsWith("<stream "),
                 "never subscribed nor stringified");
-        assertTrue(truncator.truncate(new Opaque()).tree().asText().contains("not serializable to JSON"));
+        assertTrue(truncator.truncate(new Opaque()).tree().asString().contains("not serializable to JSON"));
     }
 
     /** A getter that fails when Jackson reads it. */
@@ -125,7 +125,7 @@ class PayloadTruncatorTest {
         list.add(list);
         for (Object value : List.of(map, list, new Failing())) {
             PayloadTruncator.Result result = truncator.truncate(value);
-            assertTrue(result.tree().asText().contains("not serializable to JSON"), result.tree()::toString);
+            assertTrue(result.tree().asString().contains("not serializable to JSON"), result.tree()::toString);
         }
         Map<String, Object> inputs = truncator.truncateValues(Map.of("cyclic", map, "fine", "ok"));
         assertEquals("ok", inputs.get("fine"));
@@ -138,8 +138,8 @@ class PayloadTruncatorTest {
         IntStream.range(0, 50).forEach(i -> wide.put(String.format("k%02d", i), "value " + i));
         JsonNode tree = truncator.truncate(wide).tree();
         int kept = tree.size() - 1;
-        assertEquals("value 0", tree.get("k00").asText());
-        assertEquals("[" + (50 - kept) + " more fields]", tree.get("…").asText(), tree::toString);
+        assertEquals("value 0", tree.get("k00").asString());
+        assertEquals("[" + (50 - kept) + " more fields]", tree.get("…").asString(), tree::toString);
         assertTrue(tree.toString().length() <= MAX, () -> "length " + tree.toString().length());
     }
 
@@ -147,7 +147,7 @@ class PayloadTruncatorTest {
     void aCutNeverSplitsACharacter() {
         String emojis = "\uD83D\uDE00".repeat(500); // 😀, two UTF-16 chars each
         for (String text : List.of(emojis, "a" + emojis)) {
-            String kept = truncator.truncate(text).tree().asText();
+            String kept = truncator.truncate(text).tree().asString();
             String content = kept.substring(0, kept.indexOf("… [truncated"));
             assertTrue(!content.isEmpty() && !Character.isHighSurrogate(content.charAt(content.length() - 1)),
                     () -> "cut inside a character: " + content.length());
@@ -171,8 +171,8 @@ class PayloadTruncatorTest {
             }
         };
         JsonNode array = truncator.truncate(huge).tree();
-        assertEquals("line 0", array.get(0).asText());
-        assertEquals("… [more items]", array.get(array.size() - 1).asText(), "too many to count");
+        assertEquals("line 0", array.get(0).asString());
+        assertEquals("… [more items]", array.get(array.size() - 1).asString(), "too many to count");
         assertTrue(array.toString().length() <= MAX, () -> "length " + array.toString().length());
         assertTrue(read[0] < 20_000, () -> read[0] + " items read");
     }
@@ -185,9 +185,9 @@ class PayloadTruncatorTest {
         PayloadTruncator.Result result = truncator.truncate(report);
         assertTrue(result.truncated());
         JsonNode tree = result.tree();
-        assertEquals("load", tree.get("title").asText());
+        assertEquals("load", tree.get("title").asString());
         JsonNode rows = tree.get("rows");
-        assertEquals("… [more items]", rows.get(rows.size() - 1).asText(), tree::toString);
+        assertEquals("… [more items]", rows.get(rows.size() - 1).asString(), tree::toString);
         assertTrue(tree.toString().length() <= MAX, () -> "length " + tree.toString().length() + ": " + tree);
     }
 
@@ -195,19 +195,19 @@ class PayloadTruncatorTest {
     void primitiveArraysAndJsonTreesAreBoundedToo() {
         JsonNode numbers = truncator.truncate(IntStream.range(0, 100).toArray()).tree();
         assertEquals(0, numbers.get(0).asInt());
-        assertTrue(numbers.get(numbers.size() - 1).asText().matches("… \\[\\d+ more items]"), numbers::toString);
+        assertTrue(numbers.get(numbers.size() - 1).asString().matches("… \\[\\d+ more items]"), numbers::toString);
         assertTrue(numbers.toString().length() <= MAX, () -> "length " + numbers.toString().length());
 
         JsonNode node = new tools.jackson.databind.ObjectMapper().createObjectNode().put("text", "w".repeat(900));
         PayloadTruncator.Result result = truncator.truncate(node);
         assertTrue(result.truncated());
-        assertTrue(result.tree().get("text").asText().endsWith("… [truncated, 900 chars]"));
+        assertTrue(result.tree().get("text").asString().endsWith("… [truncated, 900 chars]"));
         assertTrue(result.tree().toString().length() <= MAX, () -> "length " + result.tree().toString().length());
     }
 
     @Test
     void charArraysAndNullStringsAreWrittenAsTheirStrings() {
-        String kept = truncator.truncate("q".repeat(5000).toCharArray()).tree().asText();
+        String kept = truncator.truncate("q".repeat(5000).toCharArray()).tree().asString();
         assertTrue(kept.startsWith("qqq") && kept.endsWith("… [truncated, 5000 chars]"), kept);
         assertEquals(1, kept.split("… \\[truncated").length - 1, "one marker");
         assertEquals("[\"a\",null]", truncator.truncate(new String[] { "a", null }).tree().toString());
@@ -218,7 +218,7 @@ class PayloadTruncatorTest {
         BigInteger huge = BigInteger.TEN.pow(10_000);
         PayloadTruncator.Result root = truncator.truncate(huge);
         assertTrue(root.truncated());
-        assertEquals("<number of about 10001 digits>", root.tree().asText());
+        assertEquals("<number of about 10001 digits>", root.tree().asString());
 
         Map<String, Object> fields = new java.util.LinkedHashMap<>();
         fields.put("label", "l".repeat(60));
@@ -226,15 +226,15 @@ class PayloadTruncatorTest {
         fields.put("amount", new BigDecimal(BigInteger.TEN.pow(5_000), 2));
         fields.put("data", new byte[5_000]);
         JsonNode tree = truncator.truncate(fields).tree();
-        assertTrue(tree.get("count").asText().matches("1000+… \\[truncated, 151 chars]"), tree::toString);
+        assertTrue(tree.get("count").asString().matches("1000+… \\[truncated, 151 chars]"), tree::toString);
         // the fields written always get a value
-        tree.properties().forEach(field -> assertTrue(field.getValue().isTextual(), tree::toString));
+        tree.properties().forEach(field -> assertTrue(field.getValue().isString(), tree::toString));
         assertTrue(tree.toString().length() <= MAX, () -> "length " + tree.toString().length() + ": " + tree);
 
         JsonNode inArray = truncator.truncate(List.of("a".repeat(150), BigInteger.TEN.pow(40), new byte[300])).tree();
         assertTrue(inArray.toString().length() <= MAX, () -> "length " + inArray.toString().length() + ": " + inArray);
-        assertEquals("<300 bytes>", truncator.truncate(Map.of("data", new byte[300])).tree().get("data").asText());
-        assertEquals("AQID", truncator.truncate(new byte[] { 1, 2, 3 }).tree().asText(), "base64 when it fits");
+        assertEquals("<300 bytes>", truncator.truncate(Map.of("data", new byte[300])).tree().get("data").asString());
+        assertEquals("AQID", truncator.truncate(new byte[]{1, 2, 3}).tree().asString(), "base64 when it fits");
     }
 
     /** Written by a custom serializer as UTF-8 bytes: "é" is two bytes. */
@@ -255,15 +255,15 @@ class PayloadTruncatorTest {
 
     @Test
     void utf8StringsAreCutWithTheirLengthInChars() {
-        String kept = truncator.truncate(new Utf8Text("é".repeat(300).getBytes(StandardCharsets.UTF_8))).tree().asText();
+        String kept = truncator.truncate(new Utf8Text("é".repeat(300).getBytes(StandardCharsets.UTF_8))).tree().asString();
         assertTrue(kept.startsWith("ééé") && kept.endsWith("… [truncated, 300 chars]"), kept);
         assertTrue(kept.length() + 2 <= MAX, kept);
         // far longer than the limit: neither decoded nor counted, its bytes are told
         byte[] bytes = "é".repeat(50_000).getBytes(StandardCharsets.UTF_8);
-        String huge = truncator.truncate(new Utf8Text(bytes)).tree().asText();
+        String huge = truncator.truncate(new Utf8Text(bytes)).tree().asString();
         assertTrue(huge.startsWith("ééé") && huge.endsWith("… [truncated, 100000 bytes of UTF-8]"), huge);
         assertTrue(huge.length() + 2 <= MAX, huge);
-        assertEquals("déjà", truncator.truncate(new Utf8Text("déjà".getBytes(StandardCharsets.UTF_8))).tree().asText());
+        assertEquals("déjà", truncator.truncate(new Utf8Text("déjà".getBytes(StandardCharsets.UTF_8))).tree().asString());
     }
 
     /** Written by a custom serializer through the sized array entry points. */

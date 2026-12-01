@@ -48,36 +48,36 @@ public class BuilderDiscoveryDevModeTest extends DevUIJsonRPCTest {
 
         JsonNode systems = executeJsonRPCMethod("listSystems");
         List<String> ids = new ArrayList<>();
-        systems.forEach(system -> ids.add(system.get("id").asText()));
+        systems.forEach(system -> ids.add(system.get("id").asString()));
         // cleanup is a sub-agent of pipeline; the systems of FieldSystems are no beans (builder-discovery=transform only)
         assertEquals(List.of(DELEGATING, GREETER, PIPELINE), ids.stream().sorted().toList());
         assertTrue(produced("pipeline") && produced("greeter"));
 
         JsonNode pipeline = null;
         for (JsonNode system : systems) {
-            if (system.get("id").asText().equals(PIPELINE)) {
+            if (system.get("id").asString().equals(PIPELINE)) {
                 pipeline = system;
             }
         }
-        assertEquals("pipeline", pipeline.get("name").asText());
-        assertEquals("BUILDER", pipeline.get("origin").asText());
-        assertEquals("SEQUENCE", pipeline.get("rootKind").asText());
-        assertEquals("pipeline", pipeline.get("sourceRef").get("methodName").asText());
+        assertEquals("pipeline", pipeline.get("name").asString());
+        assertEquals("BUILDER", pipeline.get("origin").asString());
+        assertEquals("SEQUENCE", pipeline.get("rootKind").asString());
+        assertEquals("pipeline", pipeline.get("sourceRef").get("methodName").asString());
         // T5.5b: a declarative workflow whose step injects a builder system is MIXED
         for (JsonNode system : systems) {
-            if (system.get("id").asText().equals(DELEGATING)) {
-                assertEquals("MIXED", system.get("origin").asText());
+            if (system.get("id").asString().equals(DELEGATING)) {
+                assertEquals("MIXED", system.get("origin").asString());
             }
         }
 
         JsonNode topology = executeJsonRPCMethod("getTopology", Map.of("systemId", PIPELINE));
         List<String> kinds = new ArrayList<>();
-        topology.get("root").get("children").forEach(child -> kinds.add(child.get("kind").asText()));
+        topology.get("root").get("children").forEach(child -> kinds.add(child.get("kind").asString()));
         assertEquals(List.of("NON_AI_AGENT", "LOOP"), kinds);
-        assertEquals("Prepares, then cleans up", topology.get("root").get("description").asText());
+        assertEquals("Prepares, then cleans up", topology.get("root").get("description").asString());
 
         JsonNode greeter = executeJsonRPCMethod("getTopology", Map.of("systemId", GREETER));
-        assertEquals("Greeter", greeter.get("name").asText(), "named after its interface");
+        assertEquals("Greeter", greeter.get("name").asString(), "named after its interface");
     }
 
     /** T5.6: the form of a typed builder system comes from its interface method; builder systems run. */
@@ -89,26 +89,26 @@ public class BuilderDiscoveryDevModeTest extends DevUIJsonRPCTest {
         // the declarative DelegatingWorkflow is MIXED (its step injects pipeline): it runs as a declarative system
         for (String system : List.of(PIPELINE, GREETER, DELEGATING)) {
             String runId = executeJsonRPCMethod("startRun", Map.of("systemId", system, "inputs",
-                    Map.of("name", "Ada", "topic", "dragons"))).asText();
+                    Map.of("name", "Ada", "topic", "dragons"))).asString();
             JsonNode summary = null;
-            for (int i = 0; i < 100 && (summary == null || "RUNNING".equals(summary.path("status").asText())); i++) {
+            for (int i = 0; i < 100 && (summary == null || "RUNNING".equals(summary.path("status").asString())); i++) {
                 Thread.sleep(100);
                 for (JsonNode run : executeJsonRPCMethod("listRuns", Map.of("systemId", system))) {
-                    if (runId.equals(run.path("runId").asText())) {
+                    if (runId.equals(run.path("runId").asString())) {
                         summary = run;
                     }
                 }
             }
             assertNotNull(summary, "run " + runId + " of " + system + " not found in the history");
             JsonNode trace = executeJsonRPCMethod("getRun", Map.of("runId", runId));
-            String status = summary.path("status").asText();
+            String status = summary.path("status").asString();
             assertEquals("SUCCEEDED", status, () -> system + ": " + trace);
             if (system.equals(DELEGATING)) {
                 // the pipeline its step runs is reported under the step, not as the run's root again
                 List<String> started = new ArrayList<>();
                 trace.path("events").forEach(event -> {
-                    if ("AgentStarted".equals(event.path("type").asText())) {
-                        started.add(event.path("nodeId").asText().substring(DELEGATING.length()));
+                    if ("AgentStarted".equals(event.path("type").asString())) {
+                        started.add(event.path("nodeId").asString().substring(DELEGATING.length()));
                     }
                 });
                 assertEquals(List.of("", "/Step", "/Step/UntypedAgent", "/Step/UntypedAgent/AgenticScopeAction",

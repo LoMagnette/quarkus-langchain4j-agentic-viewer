@@ -42,8 +42,8 @@ public class BuilderTransformDevModeTest extends DevUIJsonRPCTest {
         List<String> names = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         for (JsonNode system : executeJsonRPCMethod("listSystems")) {
-            names.add(system.get("name").asText() + " " + system.get("origin").asText());
-            ids.add(system.get("id").asText());
+            names.add(system.get("name").asString() + " " + system.get("origin").asString());
+            ids.add(system.get("id").asString());
         }
         // CDI producers once (not again through their build() calls, a producer field neither), the field system, the
         // per-call one once (T5.5a), the call site building two shapes twice, no nested system (inner, cleanup)
@@ -56,22 +56,22 @@ public class BuilderTransformDevModeTest extends DevUIJsonRPCTest {
 
         String perCall = ids.stream().filter(id -> id.startsWith(FIELD_SYSTEMS + "#perCall:")).findFirst().orElseThrow();
         JsonNode topology = executeJsonRPCMethod("getTopology", Map.of("systemId", perCall));
-        assertEquals("LOOP", topology.get("root").get("children").get(0).get("kind").asText());
-        assertEquals(perCall, topology.get("sourceRef").get("callSite").asText());
-        assertEquals("perCall", topology.get("sourceRef").get("methodName").asText());
+        assertEquals("LOOP", topology.get("root").get("children").get(0).get("kind").asString());
+        assertEquals(perCall, topology.get("sourceRef").get("callSite").asString());
+        assertEquals("perCall", topology.get("sourceRef").get("methodName").asString());
 
         // and they run
-        String runId = executeJsonRPCMethod("startRun", Map.of("systemId", perCall, "inputs", Map.of())).asText();
+        String runId = executeJsonRPCMethod("startRun", Map.of("systemId", perCall, "inputs", Map.of())).asString();
         JsonNode summary = null;
-        for (int i = 0; i < 100 && (summary == null || "RUNNING".equals(summary.path("status").asText())); i++) {
+        for (int i = 0; i < 100 && (summary == null || "RUNNING".equals(summary.path("status").asString())); i++) {
             Thread.sleep(100);
             for (JsonNode run : executeJsonRPCMethod("listRuns", Map.of("systemId", perCall))) {
-                if (runId.equals(run.path("runId").asText())) {
+                if (runId.equals(run.path("runId").asString())) {
                     summary = run;
                 }
             }
         }
         assertNotNull(summary, "run " + runId + " not found in the history");
-        assertEquals("SUCCEEDED", summary.path("status").asText());
+        assertEquals("SUCCEEDED", summary.path("status").asString());
     }
 }

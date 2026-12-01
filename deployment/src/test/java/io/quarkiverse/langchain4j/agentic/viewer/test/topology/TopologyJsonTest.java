@@ -1,8 +1,5 @@
 package io.quarkiverse.langchain4j.agentic.viewer.test.topology;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -15,6 +12,8 @@ import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgenticSystem;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.NodeKind;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.SystemOrigin;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 /**
  * The topology model round-trips through a default Jackson ObjectMapper (as used by Dev UI JSON-RPC),
  * with plain JSON field names the UI can read without custom code.
@@ -24,7 +23,7 @@ class TopologyJsonTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     @Test
-    void roundTrip() throws Exception {
+    void roundTrip() {
         for (AgenticSystem system : List.of(TopologyFixtures.storyCreator(), TopologyFixtures.routerWithPlanner())) {
             String json = mapper.writeValueAsString(system);
             assertEquals(system, mapper.readValue(json, AgenticSystem.class), json);
@@ -32,18 +31,18 @@ class TopologyJsonTest {
     }
 
     @Test
-    void plainJsonShape() throws Exception {
+    void plainJsonShape() {
         JsonNode json = mapper.readTree(mapper.writeValueAsString(TopologyFixtures.storyCreator()));
 
-        assertEquals("StoryCreator.create", json.get("rootNodeId").asText());
-        assertEquals("DECLARATIVE", json.get("origin").asText());
-        assertEquals("topic", json.get("inputs").get(0).get("name").asText());
+        assertEquals("StoryCreator.create", json.get("rootNodeId").asString());
+        assertEquals("DECLARATIVE", json.get("origin").asString());
+        assertEquals("topic", json.get("inputs").get(0).get("name").asString());
         JsonNode loop = json.get("root").get("children").get(1);
-        assertEquals("LOOP", loop.get("kind").asText());
-        assertEquals("goodEnough", loop.get("guard").get("label").asText());
+        assertEquals("LOOP", loop.get("kind").asString());
+        assertEquals("goodEnough", loop.get("guard").get("label").asString());
         assertEquals(5, loop.get("guard").get("maxIterations").asInt());
-        assertEquals(true, loop.get("guard").get("testExitAtLoopEnd").asBoolean());
-        assertEquals("score", loop.get("children").get(0).get("name").asText());
+        assertTrue(loop.get("guard").get("testExitAtLoopEnd").asBoolean());
+        assertEquals("score", loop.get("children").get(0).get("name").asString());
     }
 
     @Test

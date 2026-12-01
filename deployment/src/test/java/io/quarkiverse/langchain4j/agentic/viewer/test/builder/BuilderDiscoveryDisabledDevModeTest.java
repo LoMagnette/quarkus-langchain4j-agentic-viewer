@@ -34,8 +34,8 @@ public class BuilderDiscoveryDisabledDevModeTest extends DevUIJsonRPCTest {
     void noBuilderSystem() throws Exception {
         JsonNode systems = executeJsonRPCMethod("listSystems");
         assertEquals(1, systems.size(), systems::toString);
-        assertEquals(DelegatingWorkflow.class.getName() + "#run", systems.get(0).get("id").asText());
-        assertEquals("DECLARATIVE", systems.get(0).get("origin").asText());
+        assertEquals(DelegatingWorkflow.class.getName() + "#run", systems.get(0).get("id").asString());
+        assertEquals("DECLARATIVE", systems.get(0).get("origin").asString());
         assertEquals(0, config.getLogRecords().stream()
                 .filter(record -> String.valueOf(record.getMessage()).startsWith("producing ")).count());
     }
