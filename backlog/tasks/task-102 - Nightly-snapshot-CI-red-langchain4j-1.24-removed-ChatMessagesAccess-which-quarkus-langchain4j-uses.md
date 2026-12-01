@@ -3,11 +3,11 @@ id: TASK-102
 title: >-
   Nightly snapshot CI red: langchain4j 1.24 removed ChatMessagesAccess, which
   quarkus-langchain4j uses
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-10-30 12:02'
-updated_date: '2026-12-01 10:34'
+updated_date: '2026-12-01 10:55'
 labels:
   - ci
   - upstream
@@ -34,9 +34,9 @@ Checked on the snapshot at the time: runtime and runtime-dev compile, and the te
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 quarkus-langchain4j is upgraded to a release whose generated agent classes load with langchain4j 1.24 (root pom `quarkus-langchain4j.version`, with `langchain4j.version` and `quarkus.version` kept in sync as CLAUDE.md describes)
-- [ ] #2 The nightly snapshot job is green in both configurations (without-patterns, with-patterns)
-- [ ] #3 Any viewer break the new langchain4j brings (LangChain4jInternals hooks, scan, pattern adapters) is fixed, and both regular CI configurations build
+- [x] #1 quarkus-langchain4j is upgraded to a release whose generated agent classes load with langchain4j 1.24 (root pom `quarkus-langchain4j.version`, with `langchain4j.version` and `quarkus.version` kept in sync as CLAUDE.md describes)
+- [x] #2 The nightly snapshot job is green in both configurations (without-patterns, with-patterns)
+- [x] #3 Any viewer break the new langchain4j brings (LangChain4jInternals hooks, scan, pattern adapters) is fixed, and both regular CI configurations build
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -75,4 +75,22 @@ Decision (2026-11-20, owner): pause the nightly until a compatible quarkus-langc
 - QuarkusUnitTest is QuarkusExtensionTest in Quarkus 4 (same API): renamed in 4 deployment tests.
 - Quarkus 4 is on Jackson 3 (tools.jackson); langchain4j still brings Jackson 2, which runtime-dev used. Ported runtime-dev to Jackson 3 (the Dev UI serializes with it): PayloadTruncator (Bounded: writeName/writePropertyId, generator methods return JsonGenerator, unchecked exceptions, TokenBuffer.forGeneration, writePOJO/writeTree sent back through the mapper since the buffer has no write context), CdiRunInvoker, RunManager, RuntimeInputSchema, AgenticViewerJsonRpcService. Jackson 2 defaults kept where Jackson 3 changed them: truncator properties in declaration order (SORT_PROPERTIES_ALPHABETICALLY off) and FAIL_ON_EMPTY_BEANS on (marker, not {}); CdiRunInvoker FAIL_ON_NULL_FOR_PRIMITIVES off, and catches JacksonException (convertValue no longer wraps it in IllegalArgumentException). Tests on Jackson 3 (DevUIJsonRPCTest returns tools.jackson JsonNode): imports, fields()->properties(), fieldNames()->propertyNames(), SerializerProvider->SerializationContext, writeStartArray(int) removed.
 - Deployment tests: 204/204 green.
+
+Upstream behaviour change confirmed: since 2.0.0 a CDI AgentListener sees the whole system (scope lifecycle, workflow nodes, AI agents, human steps), the same events as the root listener, none twice. ListenerHookSpikeTest updated (cdiListenerSeesTheWholeNestedSequence; the HITL test now expects the step); RootListeners Javadoc and CLAUDE.md note updated. The viewer keeps its per-root registration (system id, per-run managers).
+Nightly schedule restored in snapshots.yml (pause comment removed); CLAUDE.md snapshot note and version notes updated (platform BOM skipped 4.0.0; Jackson 3 only).
+Validation (2026-12-01, local, JDK 25):
+- mvn clean install: deployment 204, integration 132, ITs 6 (NativeArtifactIT skipped), BUILD SUCCESS
+- mvn clean install -Ppatterns: deployment 213 (1 skipped), integration 172, ITs 6 (1 skipped), BUILD SUCCESS
+- nightly commands with the newest BOM snapshot (1.25.0-SNAPSHOT; agentic and patterns 1.25.0-beta35-SNAPSHOT, checked with dependency:tree): -Plangchain4j-snapshots 204/132/6 and -Ppatterns,langchain4j-snapshots 213/172/6, both BUILD SUCCESS
+- UI tests (-Pui-tests AgenticSystemsPageUiTest,LargeSystemUiTest): 34/34
+- mvn install -pl docs: no drift (attributes 4.0.1 / 2.0.0)
+The nightly workflow itself runs on GitHub only after a push: AC #2 checked from the identical local commands (as for TASK-65).
+
+Rerun on b9f9765 (owner's Jackson 3 asString/refactoring commit): mvn clean install 204/132/6 and -Ppatterns 213/172/6, both BUILD SUCCESS.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Upgraded to quarkus-langchain4j 2.0.0 (Quarkus 4.0.1, langchain4j 1.24.0), whose agentic recorder handles the configurator call langchain4j 1.24 makes for workflow agents, and restored the nightly snapshot schedule. Quarkus 4 breaks fixed: QuarkusUnitTest -> QuarkusExtensionTest; runtime-dev and tests ported to Jackson 3, keeping the Jackson 2 behaviour where Jackson 3 changed defaults (truncator property order and empty-bean marker, null primitives in run inputs, conversion errors naming the input). ListenerHookSpikeTest now records that CDI AgentListeners reach every agent. Verified: both regular CI configurations, both snapshot configurations against 1.25.0-SNAPSHOT, the Playwright Dev UI tests and the docs build, all green locally.
+<!-- SECTION:FINAL_SUMMARY:END -->

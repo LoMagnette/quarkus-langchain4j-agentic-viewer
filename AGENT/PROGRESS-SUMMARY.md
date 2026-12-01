@@ -895,3 +895,15 @@ cd integration-tests && mvn quarkus:dev # Dev UI: http://localhost:8080/q/dev-ui
 - The run comparison opens in a modeless, draggable, resizable dialog over the graph column (TASK-96, TASK-97).
 - "Agentic Test Runs" page: a system run up to 50 times with the same inputs, one run after the other (series); results
   grouped by output and path, with duration and token spread; runs replay on the graph, two compare (TASK-98).
+
+### Quarkus 4 / quarkus-langchain4j 2.0.0 — TASK-102 (Dec 1, 2026)
+
+- quarkus-langchain4j 1.15.1 -> 2.0.0 (Quarkus 3.40.1.1 -> 4.0.1, the platform BOM skipped 4.0.0; langchain4j 1.23.0 ->
+  1.24.0). 2.0.0 handles the configurator call langchain4j 1.24 makes for workflow agents, so the nightly snapshot job,
+  paused since Nov 20, runs again.
+- Quarkus 4 breaks: `QuarkusUnitTest` is `QuarkusExtensionTest`; Jackson 3 (`tools.jackson`). runtime-dev and the tests
+  moved to Jackson 3 (langchain4j still brings Jackson 2, unused by the viewer). Kept from Jackson 2 where Jackson 3
+  changed defaults: payload properties in declaration order, a marker for an object without properties, a null
+  primitive input as its default value, conversion errors naming the input.
+- Upstream change: a CDI `AgentListener` now sees every agent of a system, not only the AI agents (`ListenerHookSpikeTest`).
+- Green: default 204 + 132, -Ppatterns 213 + 172, both snapshot configurations (1.25.0-beta35-SNAPSHOT), UI 34/34.
