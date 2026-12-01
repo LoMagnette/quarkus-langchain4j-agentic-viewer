@@ -3,8 +3,6 @@ package io.quarkiverse.langchain4j.agentic.viewer.runtime.topology;
 import java.util.List;
 import java.util.Map;
 
-import io.quarkus.runtime.annotations.RecordableConstructor;
-
 /**
  * Planner behind a {@link NodeKind#PLANNER} node.
  *
@@ -19,8 +17,6 @@ import io.quarkus.runtime.annotations.RecordableConstructor;
 public record PlannerInfo(String plannerClass, PatternType patternType, Map<String, String> extras,
         List<PlannerDesire> desires) {
 
-    /** The one the build-time recorder uses (a record with several constructors needs it told). */
-    @RecordableConstructor
     public PlannerInfo {
         extras = extras == null ? Map.of() : Map.copyOf(extras);
         desires = desires == null ? null : List.copyOf(desires);

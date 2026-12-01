@@ -48,11 +48,11 @@ public class AgenticSystemRegistry {
 
     @PostConstruct
     void loadBuildTimeSystems() {
-        AgenticViewerRecorder.getSystems().forEach(system -> {
+        BuildTimeState.getSystems().forEach(system -> {
             register(system);
             buildTimeIds.add(system.id());
         });
-        useContributions(TopologyContributions.of(AgenticViewerRecorder.getTopologyContributors()));
+        useContributions(TopologyContributions.of(BuildTimeState.getTopologyContributors()));
     }
 
     /**

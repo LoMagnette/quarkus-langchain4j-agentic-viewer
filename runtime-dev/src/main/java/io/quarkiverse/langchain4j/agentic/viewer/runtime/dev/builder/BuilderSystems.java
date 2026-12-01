@@ -17,7 +17,7 @@ import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
 import dev.langchain4j.agentic.planner.AgentInstance;
-import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticViewerRecorder;
+import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.BuildTimeState;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.runs.RunObservation;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgentNode;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgenticSystem;
@@ -60,7 +60,7 @@ public class BuilderSystems {
     public List<AgenticSystem> discover() {
         // all created first: a system sets itself as the parent of its sub-agents when it is built
         Map<BuilderCandidate, AgentInstance> agents = new LinkedHashMap<>();
-        for (BuilderCandidate candidate : AgenticViewerRecorder.getBuilderCandidates()) {
+        for (BuilderCandidate candidate : BuildTimeState.getBuilderCandidates()) {
             try {
                 AgentInstance agent = agent(candidate);
                 if (agent != null) {
@@ -96,7 +96,7 @@ public class BuilderSystems {
      * @return the systems to register or replace, by id {@code Class#method:line}, {@code ~n} for the n-th shape
      */
     public synchronized List<AgenticSystem> built() {
-        List<BuilderCandidate> candidates = AgenticViewerRecorder.getBuilderCandidates();
+        List<BuilderCandidate> candidates = BuildTimeState.getBuilderCandidates();
         Set<Object> cdiRoots = Collections.newSetFromMap(new IdentityHashMap<>());
         cdiRoots.addAll(roots.values());
         List<AgenticSystem> systems = new ArrayList<>();
@@ -196,11 +196,11 @@ public class BuilderSystems {
 
     /** The node of an agent class in the declarative systems (build time), null when none uses it. */
     static AgentNode declarativeNode(String agentClass) {
-        String nodeId = AgenticViewerRecorder.getDeclarativeAgents().get(agentClass);
+        String nodeId = BuildTimeState.getDeclarativeAgents().get(agentClass);
         if (nodeId == null) {
             return null;
         }
-        for (AgenticSystem system : AgenticViewerRecorder.getSystems()) {
+        for (AgenticSystem system : BuildTimeState.getSystems()) {
             AgentNode node = find(system.root(), nodeId);
             if (node != null) {
                 return node;

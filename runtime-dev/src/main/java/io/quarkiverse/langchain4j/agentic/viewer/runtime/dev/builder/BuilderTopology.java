@@ -20,7 +20,7 @@ import dev.langchain4j.agentic.scope.AgenticScope;
 import dev.langchain4j.agentic.workflow.ConditionalAgentInstance;
 import dev.langchain4j.agentic.workflow.LoopAgentInstance;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.runs.LangChain4jInternals;
-import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticViewerRecorder;
+import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.BuildTimeState;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgentNode;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgentSettings;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgenticSystem;
@@ -145,7 +145,7 @@ public final class BuilderTopology {
         rootNode = withCallSite(rootNode, sourceRef);
         // the same checks as declarative systems; what the conditions and output functions (lambdas) read is unknown
         return new AgenticSystem(id, name, id, origin, sourceRef, inputs(root, rootNode), rootNode,
-                TopologyChecks.check(rootNode, Map.of(), null, AgenticViewerRecorder.getLoopWarningIterations()));
+                TopologyChecks.check(rootNode, Map.of(), null, BuildTimeState.getLoopWarningIterations()));
     }
 
     /** Whether a workflow under the root is a declarative one. */

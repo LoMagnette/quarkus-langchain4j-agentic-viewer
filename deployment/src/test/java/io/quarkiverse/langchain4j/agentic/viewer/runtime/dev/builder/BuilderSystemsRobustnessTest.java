@@ -14,9 +14,10 @@ import dev.langchain4j.agentic.AgenticServices;
 import dev.langchain4j.agentic.UntypedAgent;
 import dev.langchain4j.agentic.planner.AgentInstance;
 import dev.langchain4j.agentic.planner.AgenticSystemTopology;
-import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticViewerRecorder;
+import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.BuildTimeState;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.runs.RunObservation;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgenticSystem;
+import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.TopologyChecks;
 
 /**
  * Builder systems reported by the transform: one that cannot be shown does not break the others, a system adopted by
@@ -81,15 +82,14 @@ class BuilderSystemsRobustnessTest {
 
     @Test
     void aNewApplicationStartsWithoutThePreviousBuiltSystemsAndCandidates() {
-        AgenticViewerRecorder recorder = new AgenticViewerRecorder();
+        BuildTimeState.set(List.of(), Map.of(), TopologyChecks.DEFAULT_LOOP_ITERATIONS, List.of(), List.of(new BuilderCandidate("bean", "com.example.App",
+                "old", null, UntypedAgent.class.getName())));
         BuiltSystems.register(sequence("old"), "com.example.App#old:1");
-        recorder.setBuilderCandidates(List.of(new BuilderCandidate("bean", "com.example.App", "old", null,
-                UntypedAgent.class.getName())));
 
-        recorder.setSystems(List.of()); // the static init of the next application
+        BuildTimeState.set(List.of(), Map.of(), TopologyChecks.DEFAULT_LOOP_ITERATIONS, List.of(), List.of()); // the static init of the next application
 
         assertTrue(BuiltSystems.latest().isEmpty());
-        assertEquals(List.of(), AgenticViewerRecorder.getBuilderCandidates());
+        assertEquals(List.of(), BuildTimeState.getBuilderCandidates());
         assertEquals(Map.of(), BuiltSystems.latest());
     }
 }

@@ -3,8 +3,6 @@ package io.quarkiverse.langchain4j.agentic.viewer.runtime.topology;
 import java.util.List;
 import java.util.Objects;
 
-import io.quarkus.runtime.annotations.RecordableConstructor;
-
 /**
  * A root agentic system and its full topology.
  *
@@ -33,8 +31,6 @@ public record AgenticSystem(
         this(id, name, rootNodeId, origin, sourceRef, inputs, root, List.of());
     }
 
-    /** The one the build-time recorder uses (a record with several constructors needs it told). */
-    @RecordableConstructor
     public AgenticSystem {
         Objects.requireNonNull(root, "root");
         if (!root.id().equals(rootNodeId)) {

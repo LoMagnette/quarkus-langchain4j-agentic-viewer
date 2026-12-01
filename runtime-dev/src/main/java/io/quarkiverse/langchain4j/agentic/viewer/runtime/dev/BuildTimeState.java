@@ -7,13 +7,11 @@ import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.builder.BuilderCand
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.builder.BuiltSystems;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.AgenticSystem;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.topology.TopologyChecks;
-import io.quarkus.runtime.annotations.Recorder;
 
 /**
- * Hands what the build knows to the dev-mode runtime.
+ * What the build knows, handed to the dev-mode runtime by a static-init service (AgenticViewerProcessor#recordSystems).
  */
-@Recorder
-public class AgenticViewerRecorder {
+public final class BuildTimeState {
 
     private static volatile List<AgenticSystem> systems = List.of();
     private static volatile List<String> topologyContributors = List.of();
@@ -21,43 +19,28 @@ public class AgenticViewerRecorder {
     private static volatile Map<String, String> declarativeAgents = Map.of();
     private static volatile int loopWarningIterations = TopologyChecks.DEFAULT_LOOP_ITERATIONS;
 
+    private BuildTimeState() {
+    }
+
     /**
-     * Sets the agentic systems known at build time (declarative ones). Called first at the static init of each
-     * application start: what the previous application (before a hot reload) built or produced is forgotten, as the
-     * runtime-dev classes may outlive it.
+     * Called at the static init of each application start: what the previous application (before a hot reload) built
+     * or produced is forgotten, as the runtime-dev classes may outlive it.
+     *
+     * @param buildTimeSystems the agentic systems known at build time (declarative ones)
+     * @param nodeIdsByAgentClass the node of each agent class of the declarative systems (its first one)
+     * @param loopIterations the iterations above which a loop without exit condition is reported (boxed, see
+     *        AgenticViewerProcessor#recordSystems)
+     * @param contributorClassNames the application's AgenticTopologyContributor implementations
+     * @param candidates the beans that may be builder systems (builder-discovery=cdi)
      */
-    public void setSystems(List<AgenticSystem> buildTimeSystems) {
+    public static void set(List<AgenticSystem> buildTimeSystems, Map<String, String> nodeIdsByAgentClass, Integer loopIterations,
+            List<String> contributorClassNames, List<BuilderCandidate> candidates) {
         BuiltSystems.clear();
-        builderCandidates = List.of();
         systems = List.copyOf(buildTimeSystems);
-    }
-
-    /**
-     * Sets the class names of the application's AgenticTopologyContributor implementations.
-     */
-    public void setTopologyContributors(List<String> classNames) {
-        topologyContributors = List.copyOf(classNames);
-    }
-
-    /**
-     * Sets the beans that may be builder systems (builder-discovery=cdi), after {@link #setSystems}.
-     */
-    public void setBuilderCandidates(List<BuilderCandidate> candidates) {
-        builderCandidates = List.copyOf(candidates);
-    }
-
-    /**
-     * Sets the node of each agent class of the declarative systems (its first one), by class name.
-     */
-    public void setDeclarativeAgents(Map<String, String> nodeIdsByAgentClass) {
         declarativeAgents = Map.copyOf(nodeIdsByAgentClass);
-    }
-
-    /**
-     * Sets the iterations above which a loop without exit condition is reported (loop-warning-iterations).
-     */
-    public void setLoopWarningIterations(int iterations) {
-        loopWarningIterations = iterations;
+        loopWarningIterations = loopIterations;
+        topologyContributors = List.copyOf(contributorClassNames);
+        builderCandidates = List.copyOf(candidates);
     }
 
     /**

@@ -248,44 +248,46 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
         ObjectMapper mapper = new ObjectMapper();
         List<JsonNode> items = new CopyOnWriteArrayList<>();
         CompletableFuture<Void> done = new CompletableFuture<>();
-        WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
-                .buildAsync(URI.create(JSON_RPC_WS), new WebSocket.Listener() {
-                    private final StringBuilder text = new StringBuilder();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            WebSocket socket = client.newWebSocketBuilder()
+                    .buildAsync(URI.create(JSON_RPC_WS), new WebSocket.Listener() {
+                        private final StringBuilder text = new StringBuilder();
 
-                    @Override
-                    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean lastPart) {
-                        text.append(data);
-                        if (lastPart) {
-                            try {
-                                JsonNode message = mapper.readTree(text.toString());
-                                JsonNode result = message.path("result");
-                                if (message.path("id").asInt() == id
-                                        && "SubscriptionMessage".equals(result.path("messageType").asString())) {
-                                    items.add(result.path("object"));
-                                    if (last.test(result.path("object"))) {
-                                        done.complete(null);
+                        @Override
+                        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean lastPart) {
+                            text.append(data);
+                            if (lastPart) {
+                                try {
+                                    JsonNode message = mapper.readTree(text.toString());
+                                    JsonNode result = message.path("result");
+                                    if (message.path("id").asInt() == id
+                                            && "SubscriptionMessage".equals(result.path("messageType").asString())) {
+                                        items.add(result.path("object"));
+                                        if (last.test(result.path("object"))) {
+                                            done.complete(null);
+                                        }
                                     }
+                                } catch (Exception e) {
+                                    done.completeExceptionally(e);
                                 }
-                            } catch (Exception e) {
-                                done.completeExceptionally(e);
+                                text.setLength(0);
                             }
-                            text.setLength(0);
+                            webSocket.request(1);
+                            return null;
                         }
-                        webSocket.request(1);
-                        return null;
-                    }
-                }).get(10, TimeUnit.SECONDS);
-        try {
-            socket.sendText("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params
-                    + "}", true).get(10, TimeUnit.SECONDS);
+                    }).get(10, TimeUnit.SECONDS);
             try {
-                done.get(10, TimeUnit.SECONDS);
-            } catch (TimeoutException e) {
-                throw new AssertionError("stream did not end, received: " + items, e);
+                socket.sendText("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params
+                        + "}", true).get(10, TimeUnit.SECONDS);
+                try {
+                    done.get(10, TimeUnit.SECONDS);
+                } catch (TimeoutException e) {
+                    throw new AssertionError("stream did not end, received: " + items, e);
+                }
+                return items;
+            } finally {
+                socket.abort();
             }
-            return items;
-        } finally {
-            socket.abort();
         }
     }
 
@@ -297,36 +299,38 @@ public class AgenticSystemsDevModeTest extends DevUIJsonRPCTest {
         int id = (int) (Math.random() * Integer.MAX_VALUE);
         CompletableFuture<String> response = new CompletableFuture<>();
         List<String> received = new CopyOnWriteArrayList<>();
-        WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
-                .buildAsync(URI.create(JSON_RPC_WS),
-                        new WebSocket.Listener() {
-                            private final StringBuilder text = new StringBuilder();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            WebSocket socket = client.newWebSocketBuilder()
+                    .buildAsync(URI.create(JSON_RPC_WS),
+                            new WebSocket.Listener() {
+                                private final StringBuilder text = new StringBuilder();
 
-                            @Override
-                            public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-                                text.append(data);
-                                if (last) {
-                                    received.add(text.toString());
-                                    if (text.toString().matches("(?s).*\"id\"\\s*:\\s*\"?" + id + "\\b.*")) {
-                                        response.complete(text.toString());
+                                @Override
+                                public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                                    text.append(data);
+                                    if (last) {
+                                        received.add(text.toString());
+                                        if (text.toString().matches("(?s).*\"id\"\\s*:\\s*\"?" + id + "\\b.*")) {
+                                            response.complete(text.toString());
+                                        }
+                                        text.setLength(0);
                                     }
-                                    text.setLength(0);
+                                    webSocket.request(1);
+                                    return null;
                                 }
-                                webSocket.request(1);
-                                return null;
-                            }
-                        })
-                .get(10, TimeUnit.SECONDS);
-        try {
-            socket.sendText("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params
-                    + "}", true).get(10, TimeUnit.SECONDS);
+                            })
+                    .get(10, TimeUnit.SECONDS);
             try {
-                return response.get(10, TimeUnit.SECONDS);
-            } catch (TimeoutException e) {
-                throw new AssertionError("no response for id " + id + ", received: " + received, e);
+                socket.sendText("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params
+                        + "}", true).get(10, TimeUnit.SECONDS);
+                try {
+                    return response.get(10, TimeUnit.SECONDS);
+                } catch (TimeoutException e) {
+                    throw new AssertionError("no response for id " + id + ", received: " + received, e);
+                }
+            } finally {
+                socket.abort();
             }
-        } finally {
-            socket.abort();
         }
     }
 

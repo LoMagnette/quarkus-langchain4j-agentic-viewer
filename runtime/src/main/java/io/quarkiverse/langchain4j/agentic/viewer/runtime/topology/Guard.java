@@ -1,30 +1,24 @@
 package io.quarkiverse.langchain4j.agentic.viewer.runtime.topology;
 
-import io.quarkus.runtime.annotations.RecordableConstructor;
-
 /**
  * A condition guarding part of a workflow.
  * <ul>
  * <li>On a {@link NodeKind#LOOP} node: its exit condition, with {@code maxIterations} and {@code testExitAtLoopEnd}.</li>
  * <li>On a branch (child) of a {@link NodeKind#CONDITIONAL} node: its activation condition; {@code maxIterations}
- * and {@code testExitAtLoopEnd} are null.</li>
+ * is null and {@code testExitAtLoopEnd} false.</li>
  * <li>On a loop that is a branch of a conditional: its exit condition, and its activation in {@code activation}.</li>
  * </ul>
  *
  * @param label method name or description of the condition for declarative systems, {@code "lambda"} for builder ones
  * @param maxIterations maximum number of loop iterations, null for activation conditions
- * @param testExitAtLoopEnd whether the exit condition is only tested at the end of an iteration, null for activation
- *        conditions
+ * @param testExitAtLoopEnd whether the exit condition is only tested at the end of an iteration, false for activation
+ *        conditions (a primitive: the static-init service of the build rebuilds a captured Boolean with
+ *        {@code Boolean.valueOf(int)}, which does not exist, Quarkus 4.0.1)
  * @param activation the activation condition of a loop that is a conditional branch, null otherwise
  */
-public record Guard(String label, Integer maxIterations, Boolean testExitAtLoopEnd, String activation) {
+public record Guard(String label, Integer maxIterations, boolean testExitAtLoopEnd, String activation) {
 
-    /** The one the build-time recorder uses (a record with several constructors needs it told). */
-    @RecordableConstructor
-    public Guard {
-    }
-
-    public Guard(String label, Integer maxIterations, Boolean testExitAtLoopEnd) {
+    public Guard(String label, Integer maxIterations, boolean testExitAtLoopEnd) {
         this(label, maxIterations, testExitAtLoopEnd, null);
     }
 
@@ -40,6 +34,6 @@ public record Guard(String label, Integer maxIterations, Boolean testExitAtLoopE
     }
 
     public static Guard activation(String label) {
-        return new Guard(label, null, null);
+        return new Guard(label, null, false);
     }
 }

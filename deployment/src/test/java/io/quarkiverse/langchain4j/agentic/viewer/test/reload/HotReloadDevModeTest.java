@@ -38,8 +38,10 @@ public class HotReloadDevModeTest extends DevUIJsonRPCTest {
 
     /** Dev mode applies changed sources on the next HTTP request. */
     private static void reload() throws Exception {
-        HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:8080/q/dev-ui/")).build(),
-                HttpResponse.BodyHandlers.discarding());
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            client.send(HttpRequest.newBuilder(URI.create("http://localhost:8080/q/dev-ui/")).build(),
+                    HttpResponse.BodyHandlers.discarding());
+        }
     }
 
     /** Viewer threads alive, except those of other tests in this JVM (alive before the reloads). */

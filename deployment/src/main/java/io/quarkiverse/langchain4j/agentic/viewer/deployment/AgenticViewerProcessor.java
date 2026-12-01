@@ -28,7 +28,7 @@ import io.quarkiverse.langchain4j.agentic.viewer.deployment.topology.PlannerType
 import io.quarkiverse.langchain4j.agentic.viewer.deployment.topology.TopologyBuilder;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticSystemRegistry;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticViewerJsonRpcService;
-import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticViewerRecorder;
+import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.BuildTimeState;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.builder.BuilderCandidate;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.builder.BuilderSystems;
 import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.patterns.PatternAdapters;
@@ -41,11 +41,11 @@ import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.SynthesisFinishedBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.IsDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.annotations.ExecutionTime;
-import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.ApplicationIndexBuildItem;
 import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
@@ -111,17 +111,14 @@ public class AgenticViewerProcessor {
     }
 
     /**
-     * Hands the declarative systems to runtime-dev, where runs and their events will refer to the same node ids.
-     * Dev mode only: the recorder lives in the runtime-dev artifact, which is absent from prod builds.
-     * <p>
-     * Still a recorder, deprecated since Quarkus 4: the ServiceRegistrar replacing it rebuilds a captured Boolean with
-     * {@code Boolean.valueOf(int)} (Quarkus 4.0.1, main too), a NoSuchMethodError at static init for any loop guard.
+     * Hands the declarative systems to runtime-dev, where runs and their events will refer to the same node ids, at
+     * static init. Dev mode only: {@link BuildTimeState} lives in the runtime-dev artifact, which is absent from prod
+     * builds.
      */
     @BuildStep(onlyIf = { IsDevelopment.class, AgenticViewerEnabled.class })
-    @Record(ExecutionTime.STATIC_INIT)
     void recordSystems(AgenticSystemsBuildItem systems, AgenticRootsBuildItem roots, CombinedIndexBuildItem index,
             SynthesisFinishedBuildItem beans, BuilderSystemBeansBuildItem builderSystemBeans, AgenticViewerBuildConfig config,
-            AgenticViewerRecorder recorder) {
+            ServiceRegistrar services) {
         boolean builderDiscovery = config.builderDiscovery() != AgenticViewerBuildConfig.BuilderDiscovery.NONE;
         BuilderSystemBeans builderBeans = builderSystemBeans.getBeans();
         // a declarative system whose agent injects a builder system is MIXED (T5.5b); builder systems sharing agents
@@ -129,25 +126,32 @@ public class AgenticViewerProcessor {
         Map<String, String> agentClasses = TopologyBuilder.agentClasses(roots.getRoots());
         Set<String> mixed = builderDiscovery ? MixedSystems.declarativeUsingBuilders(agentClasses, beans, builderBeans)
                 : Set.of();
-        recorder.setSystems(systems.getSystems().stream().map(system -> mixed.contains(system.id())
+        // the service action captures these values: records, unmodifiable collections and constants only
+        List<AgenticSystem> buildTimeSystems = systems.getSystems().stream().map(system -> mixed.contains(system.id())
                 ? new AgenticSystem(system.id(), system.name(), system.rootNodeId(), SystemOrigin.MIXED,
                         system.sourceRef(), system.inputs(), system.root(), system.warnings())
-                : system).toList());
-        Map<String, String> declarativeAgents = new LinkedHashMap<>();
-        agentClasses.forEach((nodeId, agentClass) -> declarativeAgents.putIfAbsent(agentClass, nodeId));
-        recorder.setDeclarativeAgents(declarativeAgents);
-        recorder.setLoopWarningIterations(config.loopWarningIterations());
+                : system).toList();
+        Map<String, String> firstNodes = new LinkedHashMap<>();
+        agentClasses.forEach((nodeId, agentClass) -> firstNodes.putIfAbsent(agentClass, nodeId));
+        Map<String, String> declarativeAgents = Map.copyOf(firstNodes);
+        // boxed: Quarkus 4.0.1 emits a captured int equal to an Integer captured elsewhere (a loop's maxIterations) as
+        // that Integer, which fails verification
+        Integer loopWarningIterations = config.loopWarningIterations();
         // the application's topology contributors, created and applied in dev mode only (runtime-dev)
-        recorder.setTopologyContributors(index.getIndex()
+        List<String> topologyContributors = index.getIndex()
                 .getAllKnownImplementations(DotName.createSimple(AgenticTopologyContributor.class.getName())).stream()
                 .filter(type -> !type.isInterface() && !Modifier.isAbstract(type.flags()))
-                .map(type -> type.name().toString()).sorted().toList());
-        // the beans that may be builder systems, by bean identifier; after setSystems, which resets them
-        recorder.setBuilderCandidates(!builderDiscovery ? List.of()
+                .map(type -> type.name().toString()).sorted().toList();
+        // the beans that may be builder systems, by bean identifier
+        List<BuilderCandidate> builderCandidates = !builderDiscovery ? List.of()
                 : beans.getBeans().stream().filter(builderBeans::isBuilderSystem).map(builderBeans::candidate)
                         .sorted(Comparator.comparing(BuilderCandidate::declaringClass)
                                 .thenComparing(BuilderCandidate::member))
-                        .toList());
+                        .toList();
+        services.forService(BuildTimeState.class.getName())
+                .atPhase(Phase.STATIC_INIT)
+                .onStart(ctx -> BuildTimeState.set(buildTimeSystems, declarativeAgents, loopWarningIterations,
+                        topologyContributors, builderCandidates));
     }
 
     /**

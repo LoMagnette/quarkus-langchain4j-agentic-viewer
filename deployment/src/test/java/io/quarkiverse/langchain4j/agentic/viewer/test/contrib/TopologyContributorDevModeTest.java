@@ -72,27 +72,29 @@ public class TopologyContributorDevModeTest extends DevUIJsonRPCTest {
         int id = 4242;
         CompletableFuture<String> answer = new CompletableFuture<>();
         StringBuilder text = new StringBuilder();
-        WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI.create(JSON_RPC_WS),
-                new WebSocket.Listener() {
-                    @Override
-                    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-                        text.append(data);
-                        if (last) {
-                            String message = text.toString();
-                            text.setLength(0);
-                            if (message.matches("(?s).*\"id\"\\s*:\\s*\"?" + id + "\\b.*")) {
-                                answer.complete(message);
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            WebSocket socket = client.newWebSocketBuilder().buildAsync(URI.create(JSON_RPC_WS),
+                    new WebSocket.Listener() {
+                        @Override
+                        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                            text.append(data);
+                            if (last) {
+                                String message = text.toString();
+                                text.setLength(0);
+                                if (message.matches("(?s).*\"id\"\\s*:\\s*\"?" + id + "\\b.*")) {
+                                    answer.complete(message);
+                                }
                             }
+                            webSocket.request(1);
+                            return null;
                         }
-                        webSocket.request(1);
-                        return null;
-                    }
-                }).get(10, TimeUnit.SECONDS);
-        socket.sendText("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params + "}", true);
-        try {
-            return answer.get(10, TimeUnit.SECONDS);
-        } finally {
-            socket.abort();
+                    }).get(10, TimeUnit.SECONDS);
+            socket.sendText("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method + "\",\"params\":" + params + "}", true);
+            try {
+                return answer.get(10, TimeUnit.SECONDS);
+            } finally {
+                socket.abort();
+            }
         }
     }
 }

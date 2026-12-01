@@ -76,6 +76,8 @@ public class AgenticSystemsPageUiTest {
 
     private static Playwright playwright;
     private static Browser browser;
+    /** Application calls run while the test drives the page: one client for all of them, closed with the browser. */
+    private static HttpClient http;
 
     private BrowserContext context;
     private Page page;
@@ -85,12 +87,16 @@ public class AgenticSystemsPageUiTest {
     static void launchBrowser() {
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
+        http = HttpClient.newHttpClient();
     }
 
     @AfterAll
     static void closeBrowser() {
         if (playwright != null) {
             playwright.close();
+        }
+        if (http != null) {
+            http.close();
         }
     }
 
@@ -460,7 +466,7 @@ public class AgenticSystemsPageUiTest {
     private static CompletableFuture<String> applicationCall(String topic) {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:8080/newsletter?topic="
                 + URLEncoder.encode(topic, StandardCharsets.UTF_8))).build();
-        return HttpClient.newHttpClient().sendAsync(request, HttpResponse.BodyHandlers.ofString())
+        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(HttpResponse::body);
     }
 

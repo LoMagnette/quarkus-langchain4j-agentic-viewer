@@ -124,8 +124,12 @@ scan itself index their fixtures (`Index.of`) and call the scanner directly.
    are correlated with them. The rule is `runtime/.../topology/NodeIds`, shared by the build-time topology,
    `BuilderTopology` and the listener (keep it the only one). `PlannerTypeDetector` reads the `@PlannerSupplier` bytecode (ASM) to fill
    `PlannerInfo.plannerClass` / `patternType` (GOAP, P2P, BLACKBOARD, CUSTOM).
-4. Dev mode only: the systems are recorded into runtime-dev (`AgenticViewerRecorder`), where the `AgenticSystemRegistry`
-   bean holds them by id; the application's topology contributors are recorded by class name too.
+4. Dev mode only: a static-init service (`ServiceRegistrar`, Quarkus 4; recorders are deprecated) hands the systems to
+   runtime-dev (`BuildTimeState`), where the `AgenticSystemRegistry` bean holds them by id; the application's topology
+   contributors are handed over by class name too. The service rebuilds the captured values in bytecode: records
+   (canonical constructor), unmodifiable collections and constants only, and no boxed `Boolean` (Quarkus 4.0.1 rebuilds
+   it with `Boolean.valueOf(int)`, a `NoSuchMethodError` at startup: hence the primitive `Guard.testExitAtLoopEnd`), and
+   no primitive `int` next to an equal `Integer` (it reuses the boxed one, a `VerifyError`: the loop limit is passed boxed).
 
 Builder (`AgenticServices.*Builder()`) systems produced as CDI beans are listed too (T5.1, `builder-discovery=cdi`):
 `deployment/.../builder/BuilderSystemBeans` picks the producer beans whose type is an agent or whose body calls an
@@ -143,7 +147,7 @@ rewrites the application classes calling an agentic `build()` (dev mode only, `B
 each result to `runtime-dev/.../builder/BuiltSystems.register(result, "Class#method:line")`, which keeps the latest
 instance per call site; the registry picks new or rebuilt ones up on each listing (`BuilderSystems.built()`: roots
 only, not the CDI producers' own builds), latest instance per call site and shape, held strongly (T5.5a). Origin MIXED
-(T5.5b, owner's rule): a builder system using an agent class of a declarative system (`AgenticViewerRecorder`
+(T5.5b, owner's rule): a builder system using an agent class of a declarative system (`BuildTimeState`
 `getDeclarativeAgents`, its node gives the build-time details), or a declarative system whose agent bean injects a
 builder system (`deployment/.../builder/MixedSystems`). Their topology comes from the live agent tree: `runtime-dev/.../builder/BuilderTopology` builds the same model from the public `AgentInstance` API (loops
 and conditions through `as()`, AI details from the annotations of `type()`), with the node id rule of the run events

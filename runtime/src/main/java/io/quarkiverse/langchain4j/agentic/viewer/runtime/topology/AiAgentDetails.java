@@ -2,8 +2,6 @@ package io.quarkiverse.langchain4j.agentic.viewer.runtime.topology;
 
 import java.util.List;
 
-import io.quarkus.runtime.annotations.RecordableConstructor;
-
 /**
  * What is known before running about the LLM side of an {@link NodeKind#AI_AGENT} node.
  *
@@ -32,8 +30,6 @@ public record AiAgentDetails(
         String streamingChatModelSupplier,
         List<String> skills) {
 
-    /** The one the build-time recorder uses (a record with several constructors needs it told). */
-    @RecordableConstructor
     public AiAgentDetails {
         tools = tools == null ? List.of() : List.copyOf(tools);
         runtimeToolSources = runtimeToolSources == null ? List.of() : List.copyOf(runtimeToolSources);

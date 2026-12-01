@@ -2,8 +2,6 @@ package io.quarkiverse.langchain4j.agentic.viewer.runtime.topology;
 
 import java.util.List;
 
-import io.quarkus.runtime.annotations.RecordableConstructor;
-
 /**
  * A node of an agentic system topology: an agent or a workflow, with its sub-agents as children.
  *
@@ -59,8 +57,6 @@ public record AgentNode(
     }
 
 
-    /** The one the build-time recorder uses (a record with several constructors needs it told). */
-    @RecordableConstructor
     public AgentNode {
         inputKeys = inputKeys == null ? List.of() : List.copyOf(inputKeys);
         children = children == null ? List.of() : List.copyOf(children);
