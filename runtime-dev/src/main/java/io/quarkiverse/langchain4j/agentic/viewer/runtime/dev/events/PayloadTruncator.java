@@ -82,22 +82,23 @@ public final class PayloadTruncator {
         if (isStream(value.getClass())) {
             return new Result(NODES.stringNode("<stream " + value.getClass().getName() + ">"), false);
         }
-        TokenBuffer buffer = TokenBuffer.forGeneration();
-        Bounded bounded = new Bounded(buffer, maxSize);
-        try {
-            MAPPER.writeValue(bounded, value);
-        } catch (Exception | StackOverflowError e) {
-            if (!bounded.stopped) {
+        // closing the bounded generator closes the buffer, once its tokens are read
+        try (TokenBuffer buffer = TokenBuffer.forGeneration(); Bounded bounded = new Bounded(buffer, maxSize)) {
+            try {
+                MAPPER.writeValue(bounded, value);
+            } catch (Exception | StackOverflowError e) {
+                if (!bounded.stopped) {
+                    return notSerializable(value);
+                }
+            }
+            try {
+                if (bounded.stopped) {
+                    bounded.endOpenContainers();
+                }
+                return new Result(MAPPER.readTree(buffer), bounded.truncated);
+            } catch (RuntimeException e) {
                 return notSerializable(value);
             }
-        }
-        try {
-            if (bounded.stopped) {
-                bounded.endOpenContainers();
-            }
-            return new Result(MAPPER.readTree(buffer), bounded.truncated);
-        } catch (RuntimeException e) {
-            return notSerializable(value);
         }
     }
 
@@ -146,7 +147,11 @@ public final class PayloadTruncator {
      * Writes what Jackson serializes into a token buffer, within a budget of JSON characters: what does not fit is
      * skipped and counted per container, whose end then writes a marker. Room for the marker of each open container is
      * kept. Every write method goes through it (none is passed straight to the buffer).
+     * <p>
+     * "resource": the write methods return the generator itself (Jackson's fluent API), which the calls between them
+     * ignore; nothing is opened there.
      */
+    @SuppressWarnings("resource")
     private static final class Bounded extends JsonGeneratorDelegate {
 
         /** A container being written. */
