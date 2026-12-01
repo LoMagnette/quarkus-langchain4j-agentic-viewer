@@ -61,7 +61,7 @@ public class PlannerTypeDetector {
         return new PlannerTypeDetector(
                 name -> classLoader.getResourceAsStream(name.replace('.', '/') + ".class"),
                 name -> PATTERN_PLANNERS.containsKey(name)
-                        || index.getAllKnownImplementors(PLANNER).stream().anyMatch(c -> c.name().toString().equals(name)),
+                        || index.getAllKnownImplementations(PLANNER).stream().anyMatch(c -> c.name().toString().equals(name)),
                 name -> patternOf(index, name));
     }
 

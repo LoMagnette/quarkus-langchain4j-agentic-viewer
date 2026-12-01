@@ -15,7 +15,7 @@ import io.quarkiverse.langchain4j.agentic.viewer.runtime.dev.AgenticViewerJsonRp
 import io.quarkus.builder.ConsumeFlag;
 import io.quarkus.builder.ConsumeFlags;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
-import io.quarkus.devui.spi.JsonRPCProvidersBuildItem;
+import io.quarkus.devjsonrpc.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
 import io.quarkus.test.QuarkusExtensionTest;
 

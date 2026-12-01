@@ -54,7 +54,7 @@ class NullableParityTest {
     void recordComponentsAreOptionalLikeAtBuildTime() throws Exception {
         Index index = Index.of(Contact.class, Nullable.class, TypeUse.Nullable.class);
         ClassInfo contact = index.getClassByName(DotName.createSimple(Contact.class.getName()));
-        Map<String, Boolean> buildTime = contact.unsortedRecordComponents().stream().collect(Collectors.toMap(
+        Map<String, Boolean> buildTime = contact.recordComponentsInDeclarationOrder().stream().collect(Collectors.toMap(
                 RecordComponentInfo::name, component -> InputSchemaGenerator.required(component.type(), component)));
         Map<String, Boolean> runtime = java.util.Arrays.stream(Contact.class.getRecordComponents()).collect(
                 Collectors.toMap(java.lang.reflect.RecordComponent::getName,

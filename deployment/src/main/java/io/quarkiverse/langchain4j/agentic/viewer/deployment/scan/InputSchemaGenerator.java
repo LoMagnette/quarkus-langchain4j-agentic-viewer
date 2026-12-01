@@ -147,7 +147,7 @@ public class InputSchemaGenerator {
             } else if (info.isRecord()) {
                 Map<String, Object> properties = new LinkedHashMap<>();
                 List<String> required = new ArrayList<>();
-                for (RecordComponentInfo component : info.unsortedRecordComponents()) {
+                for (RecordComponentInfo component : info.recordComponentsInDeclarationOrder()) {
                     properties.put(component.name(), schemaOf(component.type(), visiting));
                     if (required(component.type(), component)) {
                         required.add(component.name());

@@ -52,7 +52,7 @@ class PayloadTruncatorTest {
         String text = "x".repeat(5000);
         PayloadTruncator.Result result = truncator.truncate(text);
         assertTrue(result.truncated());
-        String kept = result.tree().asText();
+        String kept = result.tree().asString();
         assertTrue(kept.endsWith("… [truncated, 5000 chars]"), kept);
         assertTrue(result.tree().toString().length() <= MAX, () -> "length " + result.tree().toString().length());
     }
@@ -63,8 +63,8 @@ class PayloadTruncatorTest {
         PayloadTruncator.Result result = truncator.truncate(items);
         assertTrue(result.truncated());
         JsonNode array = result.tree();
-        assertEquals("item-0", array.get(0).asText());
-        String marker = array.get(array.size() - 1).asText();
+        assertEquals("item-0", array.get(0).asString());
+        String marker = array.get(array.size() - 1).asString();
         assertEquals("… [" + (100 - (array.size() - 1)) + " more items]", marker);
         assertTrue(array.toString().length() <= MAX, () -> "length " + array.toString().length());
     }

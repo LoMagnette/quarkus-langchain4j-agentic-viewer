@@ -48,10 +48,10 @@ public class PatternAdaptersDevModeTest extends DevUIJsonRPCTest {
     void topologyTagsThePlanners() throws Exception {
         JsonNode topology = executeJsonRPCMethod("getTopology",
                 Map.of("systemId", PatternSystems.Goal.class.getName() + "#plan"));
-        assertEquals("GOAP", topology.path("root").path("plannerInfo").path("patternType").asText(), topology::toString);
+        assertEquals("GOAP", topology.path("root").path("plannerInfo").path("patternType").asString(), topology::toString);
         JsonNode preview = executeJsonRPCMethod("previewGoalPath",
                 Map.of("systemId", PatternSystems.Goal.class.getName() + "#plan", "inputKeys", List.of("topic")));
         assertEquals(List.of(PatternSystems.Goal.class.getName() + "#plan/Writer"),
-                List.of(preview.path(PatternSystems.Goal.class.getName() + "#plan").get(0).asText()));
+                List.of(preview.path(PatternSystems.Goal.class.getName() + "#plan").get(0).asString()));
     }
 }

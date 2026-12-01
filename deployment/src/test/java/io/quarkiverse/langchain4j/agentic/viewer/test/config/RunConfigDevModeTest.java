@@ -39,7 +39,7 @@ public class RunConfigDevModeTest extends DevUIJsonRPCTest {
     private JsonNode ended(String runId) throws Exception {
         for (int i = 0; i < 100; i++) {
             JsonNode trace = executeJsonRPCMethod("getRun", Map.of("runId", runId));
-            if (!"RUNNING".equals(trace.path("summary").path("status").asText())) {
+            if (!"RUNNING".equals(trace.path("summary").path("status").asString())) {
                 return trace;
             }
             Thread.sleep(100);
@@ -53,15 +53,15 @@ public class RunConfigDevModeTest extends DevUIJsonRPCTest {
         List<String> runIds = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             String runId = executeJsonRPCMethod("startRun", Map.of("systemId", ROOT, "inputs", Map.of("topic", longTopic)))
-                    .asText();
+                    .asString();
             runIds.add(runId);
             JsonNode trace = ended(runId);
-            String topic = trace.path("events").get(0).path("inputs").path("topic").asText();
+            String topic = trace.path("events").get(0).path("inputs").path("topic").asString();
             assertTrue(topic.contains("… [truncated, " + longTopic.length() + " chars]") && topic.length() < longTopic.length(),
                     "max-payload-size=40 truncates the input: " + topic);
         }
         List<String> kept = new ArrayList<>();
-        executeJsonRPCMethod("listRuns", Map.of("systemId", ROOT)).forEach(run -> kept.add(run.path("runId").asText()));
+        executeJsonRPCMethod("listRuns", Map.of("systemId", ROOT)).forEach(run -> kept.add(run.path("runId").asString()));
         assertEquals(List.of(runIds.get(2), runIds.get(1)), kept, "history-size=2 keeps the 2 newest runs");
     }
 }

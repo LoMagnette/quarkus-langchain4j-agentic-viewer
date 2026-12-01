@@ -966,27 +966,27 @@ public class AgenticSystemsPageUiTest {
         for (String frame : frames) {
             JsonNode message = frame == null ? null : mapper.readTree(frame);
             JsonNode event = message == null ? null : message.path("result").path("object");
-            if (message != null && "SubscriptionMessage".equals(message.path("result").path("messageType").asText())
+            if (message != null && "SubscriptionMessage".equals(message.path("result").path("messageType").asString())
                     && event.has("type")) {
-                firstByType.putIfAbsent(event.path("type").asText(), event);
+                firstByType.putIfAbsent(event.path("type").asString(), event);
             }
         }
         assertTrue(firstByType.keySet().containsAll(List.of("RunStarted", "AgentStarted", "PlannerDecision", "ToolStarted",
                 "ToolFinished", "AgentFinished", "ScopeStateChanged", "RunFinished")), firstByType::toString);
         String root = ToolPlanner.class.getName() + "#ask";
         JsonNode decision = firstByType.get("PlannerDecision");
-        assertEquals(root, decision.path("nodeId").asText());
-        assertEquals(root + "/Clerk", decision.path("selectedNodeIds").get(0).asText());
-        assertEquals("time", firstByType.get("ToolStarted").path("toolName").asText());
-        assertEquals("{}", firstByType.get("ToolStarted").path("arguments").asText());
-        assertEquals("noon", firstByType.get("ToolFinished").path("result").asText());
+        assertEquals(root, decision.path("nodeId").asString());
+        assertEquals(root + "/Clerk", decision.path("selectedNodeIds").get(0).asString());
+        assertEquals("time", firstByType.get("ToolStarted").path("toolName").asString());
+        assertEquals("{}", firstByType.get("ToolStarted").path("arguments").asString());
+        assertEquals("noon", firstByType.get("ToolFinished").path("result").asString());
         JsonNode state = firstByType.get("ScopeStateChanged");
-        assertEquals("answer", state.path("key").asText());
+        assertEquals("answer", state.path("key").asString());
         // plain values, not a Jackson tree written as a bean
-        assertTrue(state.path("value").isTextual(), state::toString);
-        assertEquals("echo: the tool said noon", state.path("value").asText());
-        assertEquals("what time is it?", firstByType.get("RunStarted").path("inputs").path("question").asText());
-        assertTrue(firstByType.get("RunFinished").path("output").isTextual(), () -> firstByType.get("RunFinished").toString());
+        assertTrue(state.path("value").isString(), state::toString);
+        assertEquals("echo: the tool said noon", state.path("value").asString());
+        assertEquals("what time is it?", firstByType.get("RunStarted").path("inputs").path("question").asString());
+        assertTrue(firstByType.get("RunFinished").path("output").isString(), () -> firstByType.get("RunFinished").toString());
     }
 
     @Test

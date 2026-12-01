@@ -50,7 +50,7 @@ import io.quarkus.deployment.builditem.ApplicationIndexBuildItem;
 import io.quarkus.deployment.builditem.BytecodeTransformerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
-import io.quarkus.devui.spi.JsonRPCProvidersBuildItem;
+import io.quarkus.devjsonrpc.spi.JsonRPCProvidersBuildItem;
 import io.quarkus.devui.spi.page.CardPageBuildItem;
 import io.quarkus.devui.spi.page.Page;
 
@@ -113,6 +113,9 @@ public class AgenticViewerProcessor {
     /**
      * Hands the declarative systems to runtime-dev, where runs and their events will refer to the same node ids.
      * Dev mode only: the recorder lives in the runtime-dev artifact, which is absent from prod builds.
+     * <p>
+     * Still a recorder, deprecated since Quarkus 4: the ServiceRegistrar replacing it rebuilds a captured Boolean with
+     * {@code Boolean.valueOf(int)} (Quarkus 4.0.1, main too), a NoSuchMethodError at static init for any loop guard.
      */
     @BuildStep(onlyIf = { IsDevelopment.class, AgenticViewerEnabled.class })
     @Record(ExecutionTime.STATIC_INIT)

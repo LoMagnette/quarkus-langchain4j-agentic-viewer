@@ -57,7 +57,7 @@ class RuntimeInputSchemaTest {
         InputSchemaGenerator buildTime = new InputSchemaGenerator(index);
         ClassInfo inputs = index.getClassByName(DotName.createSimple(Inputs.class.getName()));
 
-        for (RecordComponentInfo component : inputs.unsortedRecordComponents()) {
+        for (RecordComponentInfo component : inputs.recordComponentsInDeclarationOrder()) {
             java.lang.reflect.Type runtimeType = java.util.Arrays.stream(Inputs.class.getRecordComponents())
                     .filter(c -> c.getName().equals(component.name())).findFirst().orElseThrow().getGenericType();
             assertEquals(buildTime.schema(component.type()), RuntimeInputSchema.schema(runtimeType), component.name());
